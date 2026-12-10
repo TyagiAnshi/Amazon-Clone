@@ -1,0 +1,207 @@
+import request from 'supertest'
+import { MongoMemoryServer } from 'mongodb-memory-server'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { createApp } from './app.js'
+import { loadConfig } from './config.js'
+import { connect, disconnect } from './db.js'
+import Order from './models/Order.js'
+import Product from './models/Product.js'
+import Review from './models/Review.js'
+import User from './models/User.js'
+import { products } from '../../Frontend/Amazon-Clone/src/data/products.js'
+
+const env = { JWT_SECRET: 'x'.repeat(40), CLIENT_ORIGIN: 'http://localhost:5174', MONGODB_URI: 'unused' }
+const address = { fullName: 'Asha Rao', phone: '9876543210', pincode: '110001', line1: '12 MG Road', city: 'Delhi', state: 'Delhi' }
+let mongo, app
+
+const signedIn = async (email = 'asha@example.com', name = 'Asha Rao') => {
+  const agent = request.agent(app)
+  await agent.post('/api/auth/register').send({ name, email, password: 'correct-horse' })
+  return agent
+}
+const add = (agent, ...items) => agent.post('/api/cart/items').send({ items: items.map(([productId, qty]) => ({ productId, qty })) })
+const stockOf = async (id) => (await Product.findOne({ id })).stock
+
+beforeAll(async () => {
+  mongo = await MongoMemoryServer.create()
+  await connect(mongo.getUri())
+  app = createApp(loadConfig(env), { limit: false })
+}, 120000)
+afterAll(async () => {
+  await disconnect()
+  await mongo.stop()
+})
+beforeEach(async () => {
+  await Promise.all([User.deleteMany({}), Product.deleteMany({}), Order.deleteMany({}), Review.deleteMany({})])
+  await Product.insertMany(products)
+  await Promise.all([User.init(), Review.init(), Order.init()]) // make sure unique indexes exist before concurrent writes
+})
+
+describe('every protected route denies signed-out requests', () => {
+  it.each([['get', '/api/cart'], ['post', '/api/cart/items'], ['put', '/api/cart/items/1'], ['delete', '/api/cart/items/1'], ['get', '/api/wishlist'], ['put', '/api/wishlist/1'], ['delete', '/api/wishlist/1'], ['post', '/api/orders'], ['get', '/api/orders'], ['get', '/api/orders/ODABCDEF012345'], ['put', '/api/products/1/reviews']])('%s %s', async (method, url) => {
+    const res = await request(app)[method](url).send({})
+    expect(res.status).toBe(401)
+    expect(res.body.error.code).toBe('UNAUTHENTICATED')
+  })
+})
+
+describe('cart', () => {
+  it('adds, increases, caps at 10 and at the stock, and skips out-of-stock products', async () => {
+    const a = await signedIn()
+    expect((await add(a, [1, 2])).body.cart).toEqual([{ productId: 1, qty: 2 }])
+    expect((await add(a, [1, 9])).body.cart).toEqual([{ productId: 1, qty: 10 }])
+    await Product.updateOne({ id: 2 }, { stock: 3 })
+    expect((await add(a, [2, 8])).body.cart).toContainEqual({ productId: 2, qty: 3 })
+    await Product.updateOne({ id: 3 }, { stock: 0 })
+    expect((await add(a, [3, 1])).body.cart.some((l) => l.productId === 3)).toBe(false)
+    expect((await a.get('/api/cart')).body.cart).toHaveLength(2)
+  })
+
+  it('adds several products at once ("Add all")', async () => {
+    const a = await signedIn()
+    expect((await add(a, [1, 1], [2, 1], [3, 1])).body.cart).toHaveLength(3)
+  })
+
+  it('rejects bad input and unknown products, and changes nothing', async () => {
+    const a = await signedIn()
+    for (const items of [[], [{ productId: 1, qty: 0 }], [{ productId: 1, qty: 11 }], [{ productId: 1.5, qty: 1 }], [{ productId: '1', qty: 1 }], [{ productId: 1, qty: 1, price: 1 }]]) {
+      expect((await a.post('/api/cart/items').send({ items })).status).toBe(400)
+    }
+    expect((await add(a, [1, 1], [999, 1])).status).toBe(404)
+    expect((await a.get('/api/cart')).body.cart).toEqual([])
+  })
+
+  it('sets and removes quantities', async () => {
+    const a = await signedIn()
+    await add(a, [1, 1])
+    expect((await a.put('/api/cart/items/1').send({ qty: 4 })).body.cart).toEqual([{ productId: 1, qty: 4 }])
+    expect((await a.put('/api/cart/items/1').send({ qty: 10 })).body.cart[0].qty).toBe(10)
+    expect((await a.put('/api/cart/items/2').send({ qty: 1 })).body.error.code).toBe('NOT_IN_CART')
+    expect((await a.put('/api/cart/items/999').send({ qty: 1 })).status).toBe(404)
+    for (const id of ['1abc', '0x10', '1e3', '0']) expect((await a.put(`/api/cart/items/${id}`).send({ qty: 1 })).status).toBe(400)
+    expect((await a.delete('/api/cart/items/1')).body.cart).toEqual([])
+    expect((await a.delete('/api/cart/items/1')).status).toBe(200) // removing twice is harmless
+  })
+
+  it('keeps carts separate per user and survives simultaneous edits', async () => {
+    const a = await signedIn()
+    const b = await signedIn('ben@example.com', 'Ben Roy')
+    await add(a, [1, 1])
+    expect((await b.get('/api/cart')).body.cart).toEqual([])
+    const results = await Promise.all([add(a, [2, 1]), add(a, [3, 1])])
+    expect(results.map((r) => r.status).sort()).toEqual(expect.arrayContaining([200]))
+    const ids = (await a.get('/api/cart')).body.cart.map((l) => l.productId)
+    // every request that answered 200 must be in the cart (nothing is silently lost)
+    results.forEach((r, i) => r.status === 200 && expect(ids).toContain(i + 2))
+  })
+})
+
+describe('wish list', () => {
+  it('adds once, removes, and rejects unknown or malformed ids', async () => {
+    const a = await signedIn()
+    expect((await a.put('/api/wishlist/3')).body.wishlist).toEqual([3])
+    expect((await a.put('/api/wishlist/3')).body.wishlist).toEqual([3])
+    expect((await a.put('/api/wishlist/999')).status).toBe(404)
+    expect((await a.put('/api/wishlist/abc')).status).toBe(400)
+    expect((await a.delete('/api/wishlist/3')).body.wishlist).toEqual([])
+    expect((await a.get('/api/wishlist')).body.wishlist).toEqual([])
+  })
+})
+
+describe('orders', () => {
+  it('uses database prices, takes stock, clears the cart and records the order', async () => {
+    const a = await signedIn()
+    const before = await stockOf(1)
+    await add(a, [1, 2])
+    const res = await a.post('/api/orders').send({ payment: 'cod', address })
+    expect(res.status).toBe(201)
+    expect(res.body.order).toMatchObject({ payment: 'cod', items: [{ id: 1, title: 'Apple AirPods Max', qty: 2, price: 59900 }] })
+    expect(res.body.order.id).toMatch(/^OD[0-9A-F]{12}$/)
+    expect(await stockOf(1)).toBe(before - 2)
+    expect((await a.get('/api/cart')).body.cart).toEqual([])
+    expect((await a.get('/api/orders')).body.orders).toHaveLength(1)
+    expect((await a.get(`/api/orders/${res.body.order.id}`)).body.order.items[0].price).toBe(59900)
+  })
+
+  it('keeps the price paid even if the catalogue price changes later', async () => {
+    const a = await signedIn()
+    await add(a, [1, 1])
+    const { body } = await a.post('/api/orders').send({ payment: 'upi', address })
+    await Product.updateOne({ id: 1 }, { price: 1 })
+    expect((await a.get(`/api/orders/${body.order.id}`)).body.order.items[0].price).toBe(59900)
+  })
+
+  it('refuses an empty cart, client-supplied prices, bad addresses and bad payments', async () => {
+    const a = await signedIn()
+    expect((await a.post('/api/orders').send({ payment: 'cod', address })).body.error.code).toBe('CART_EMPTY')
+    await add(a, [1, 1])
+    expect((await a.post('/api/orders').send({ payment: 'cod', address, items: [{ productId: 1, price: 1 }] })).status).toBe(400)
+    expect((await a.post('/api/orders').send({ payment: 'bitcoin', address })).status).toBe(400)
+    const bad = await a.post('/api/orders').send({ payment: 'cod', address: { ...address, phone: '12345', pincode: '000000' } })
+    expect(bad.status).toBe(400)
+    expect(bad.body.error.fields.map((f) => f.field)).toEqual(expect.arrayContaining(['address.phone', 'address.pincode']))
+    expect(await Order.countDocuments()).toBe(0)
+  })
+
+  it('only shows a user their own orders', async () => {
+    const a = await signedIn()
+    const b = await signedIn('ben@example.com', 'Ben Roy')
+    await add(a, [1, 1])
+    const { body } = await a.post('/api/orders').send({ payment: 'cod', address })
+    expect((await b.get(`/api/orders/${body.order.id}`)).status).toBe(404)
+    expect((await b.get('/api/orders')).body.orders).toEqual([])
+    for (const id of ['nope', '%27%20OR%201=1', 'OD' + 'Z'.repeat(12)]) expect((await a.get(`/api/orders/${id}`)).status).toBe(404)
+  })
+
+  it('creates only one order when the button is pressed twice at once', async () => {
+    const a = await signedIn()
+    await add(a, [1, 1])
+    const before = await stockOf(1)
+    const results = await Promise.all([a.post('/api/orders').send({ payment: 'cod', address }), a.post('/api/orders').send({ payment: 'cod', address })])
+    expect(results.map((r) => r.status).sort()).toEqual([201, 400]) // one order, the other sees an empty cart
+    expect(await Order.countDocuments()).toBe(1)
+    expect(await stockOf(1)).toBe(before - 1)
+  })
+
+  it('gives the last unit to one buyer and puts back stock taken for the other', async () => {
+    const a = await signedIn()
+    const b = await signedIn('ben@example.com', 'Ben Roy')
+    await Promise.all([a, b].map((u) => add(u, [1, 1], [2, 1])))
+    const stock1 = await stockOf(1)
+    await Product.updateOne({ id: 2 }, { stock: 1 })
+    const results = await Promise.all([a, b].map((u) => u.post('/api/orders').send({ payment: 'cod', address })))
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409])
+    expect(await stockOf(2)).toBe(0)
+    expect(await stockOf(1)).toBe(stock1 - 1) // the loser's unit of product 1 was put back
+    expect(await Order.countDocuments()).toBe(1)
+    const loser = results[0].status === 409 ? a : b
+    expect((await loser.get('/api/cart')).body.cart).toHaveLength(2) // a refused order gives the cart back
+  })
+})
+
+describe('reviews', () => {
+  const review = { stars: 5, headline: 'Great sound', body: '<b>Loved</b> every minute of it' }
+
+  it('is readable by anyone, writable by signed-in users, one per person per product', async () => {
+    expect((await request(app).get('/api/products/1/reviews')).body.reviews).toEqual([])
+    const a = await signedIn()
+    const saved = await a.put('/api/products/1/reviews').send(review)
+    expect(saved.status).toBe(200)
+    expect(saved.body.review).toMatchObject({ name: 'Asha Rao', stars: 5, body: review.body }) // text stays text
+    await a.put('/api/products/1/reviews').send({ ...review, stars: 3, headline: 'Updated view' })
+    const list = (await request(app).get('/api/products/1/reviews')).body.reviews
+    expect(list).toHaveLength(1)
+    expect(list[0]).toMatchObject({ stars: 3, headline: 'Updated view' })
+    expect(JSON.stringify(list)).not.toMatch(/email|user/i)
+  })
+
+  it('validates input and the product, and ignores any name sent by the client', async () => {
+    const a = await signedIn()
+    for (const bad of [{ ...review, stars: 6 }, { ...review, stars: 4.5 }, { ...review, headline: 'x' }, { ...review, body: 'short' }, { ...review, name: 'Admin' }, { ...review, body: 'x'.repeat(1001) }]) {
+      expect((await a.put('/api/products/1/reviews').send(bad)).status).toBe(400)
+    }
+    expect((await a.put('/api/products/999/reviews').send(review)).status).toBe(404)
+    expect((await request(app).get('/api/products/abc/reviews')).status).toBe(400)
+    expect(await Review.countDocuments()).toBe(0)
+  })
+})
