@@ -3,7 +3,7 @@ import Img from '../components/Img'
 import Notice from '../components/Notice'
 import { getProduct } from '../data/products'
 import usePageTitle from '../hooks/usePageTitle'
-import { currentUser, orderTotal } from '../store/selectors'
+import { orderTotal } from '../store/selectors'
 import { useStore } from '../store/useStore'
 import { formatDate } from '../utils/formatDate'
 import { formatPrice } from '../utils/formatPrice'
@@ -11,8 +11,7 @@ import { formatPrice } from '../utils/formatPrice'
 export default function Orders() {
   usePageTitle('Your Orders')
   const { state } = useStore()
-  const email = currentUser(state).email
-  const mine = state.orders.filter((o) => o.email === email)
+  const mine = state.orders // the server only sends this user's orders
 
   if (!mine.length) return <Notice title="No orders yet" message="When you place an order it will show up here." cta="Start shopping" />
 

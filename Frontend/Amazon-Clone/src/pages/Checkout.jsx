@@ -4,12 +4,10 @@ import Field from '../components/Field'
 import Notice from '../components/Notice'
 import { PAYMENT_LABELS } from '../data/payments'
 import usePageTitle from '../hooks/usePageTitle'
-import { actions } from '../store/reducer'
-import { cartLines, currentUser, subtotal } from '../store/selectors'
-import { ADDRESS_FIELDS, PAYMENTS } from '../store/sanitize'
+import { formErrors } from '../api/client'
+import { cartLines, subtotal } from '../store/selectors'
 import { useStore } from '../store/useStore'
 import { formatPrice } from '../utils/formatPrice'
-import { newOrderId } from '../utils/ids'
 import { formValues, validate, without } from '../utils/validate'
 
 const fields = [
@@ -20,6 +18,7 @@ const fields = [
   { name: 'city', label: 'Town / City', autoComplete: 'address-level2', maxLength: 60 },
   { name: 'state', label: 'State', autoComplete: 'address-level1', maxLength: 60 },
 ]
+const PAYMENTS = Object.keys(PAYMENT_LABELS)
 const rules = {
   fullName: [(v) => v.length >= 2, 'Enter your full name.'],
   phone: [(v) => /^[6-9]\d{9}$/.test(v), 'Enter a valid 10-digit mobile number.'],
@@ -32,32 +31,32 @@ const rules = {
 
 export default function Checkout() {
   usePageTitle('Checkout')
-  const { state, dispatch } = useStore()
+  const { state, actions } = useStore()
   const navigate = useNavigate()
   const [errors, setErrors] = useState({})
-  const [placed, setPlaced] = useState(false)
+  const [busy, setBusy] = useState(false)
   const lines = cartLines(state)
 
-  if (placed) return null // the order page is about to open
+  // while an order is being placed the cart empties; the order page is about to open, so show nothing else
+  if (busy && !lines.length) return null
   if (!lines.length) return <Notice title="Your cart is empty" message="Add something to your cart before checking out." cta="Continue shopping" />
 
-  const onSubmit = (e) => {
+  const onSubmit = async (e) => {
     e.preventDefault()
     const values = formValues(e.currentTarget)
     const found = validate(rules, values)
     setErrors(found)
     if (Object.keys(found).length) return
-    const order = {
-      id: newOrderId(),
-      email: currentUser(state).email,
-      date: new Date().toISOString(),
-      items: lines.map(({ product, qty }) => ({ id: product.id, qty, price: product.price })), // price is kept as it was when ordered
-      payment: values.payment,
-      address: Object.fromEntries(ADDRESS_FIELDS.map((k) => [k, values[k]])),
+    setBusy(true)
+    try {
+      // only the address and payment choice are sent; the server prices the order from its own cart
+      const order = await actions.placeOrder({ payment: values.payment, address: Object.fromEntries(fields.map(({ name }) => [name, values[name]])) })
+      navigate(`/orders/${order.id}`, { replace: true, state: { placed: true } })
+    } catch (err) {
+      setErrors(formErrors(err))
+      setBusy(false)
+      await actions.refresh() // the cart may have changed (for example, an item sold out)
     }
-    setPlaced(true)
-    dispatch(actions.placeOrder(order))
-    navigate(`/orders/${order.id}`, { replace: true, state: { placed: true } })
   }
 
   return (
@@ -73,7 +72,8 @@ export default function Checkout() {
           ))}
           <p className="muted">No payment is taken in this demo.</p>
         </fieldset>
-        <button className="btn buy">Place your order</button>
+        {errors.form && <p className="error" role="alert">{errors.form}</p>}
+        <button className="btn buy" disabled={busy}>Place your order</button>
       </form>
       <aside className="buybox">
         <h2>Order summary</h2>

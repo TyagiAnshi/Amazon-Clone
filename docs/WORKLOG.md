@@ -4,6 +4,141 @@ Newest first. One entry per task.
 
 ---
 
+## [2026-12-10] TASK-006 — Server cart, wish list, orders, reviews; frontend connected to the API
+
+### Summary
+The backend now stores carts, wish lists, orders and reviews, and the frontend uses it for everything about the signed-in user. Browser storage and demo accounts are gone. Verified in automated tests and by driving the real stack (frontend, API, MongoDB) in a browser. **ESLint for `Backend/` was not installed** (see below).
+
+### What was done
+- **Backend:** models `Order`, `Review`; embedded `cart` and `wishlist` on `User`; routes `cart`, `wishlist`, `orders`, `reviews`; `src/cart.js`, `src/rules.js`. 25 new tests (36 in total).
+- **Frontend:** `src/api/client.js`, `src/store/actions.js`, new `StoreProvider`, `useRequireSignIn`, `WaitForSession`; every component that used the old store was updated; Vite proxies `/api` to the backend.
+- **Removed:** `localStorage` persistence, `sanitize`, the reducer and their 23 tests, `utils/storage.js`, `utils/ids.js`.
+- **Tests:** frontend 37 (page flows now run against `src/test/fakeApi.js`), backend 36. All pass, repeated runs stable. Frontend lint and build are clean.
+
+### How it was done
+1. Planned and got approval (owner chose: user data via the API only, sign-in required for cart, stock reduced atomically).
+2. Built the server features and tests first, then the frontend, then ran everything together.
+3. Tests found two real bugs, both fixed in code: (a) pressing "Place order" twice at once made two orders, now the cart is claimed atomically (DEC-035); (b) a refused order dropped a sold-out item from the restored cart, now it is restored exactly.
+4. End-to-end: curl through the Vite proxy against MongoDB 9.0.9, then a scripted browser run (sign-in redirect, wrong password, register, add to cart, reload, checkout, review, sign out). Test data was in throwaway databases, dropped afterwards; settings were passed inline so `.env` was not touched.
+
+**Files changed (main ones)**
+| File | Change | Reason |
+|---|---|---|
+| `Backend/src/routes/{cart,wishlist,orders,reviews}.js`, `src/cart.js`, `src/rules.js`, `src/models/{Order,Review,User}.js`, `src/app.js` | New / modified | Server features |
+| `Backend/src/features.test.js` | New | 25 tests |
+| `Frontend/Amazon-Clone/src/{api,store,hooks,components,pages,router.jsx,App.jsx}` | New / modified | Use the API |
+| `Frontend/Amazon-Clone/src/test/fakeApi.js`, `src/app.test.jsx` | New / rewritten | Tests without a server |
+| `Frontend/Amazon-Clone/vite.config.js` | Modified | `/api` proxy |
+| `docs/*`, READMEs, `CLAUDE.md` | Modified | Documentation rules |
+
+### Why it was done this way
+- Decisions: DEC-032 to DEC-036 (and DEC-030 note on ESLint).
+
+### Diagram
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant F as Frontend
+    participant B as Backend
+    participant M as MongoDB
+    U->>F: Place your order
+    F->>B: POST /api/orders (address, payment)
+    B->>M: claim cart (atomic)
+    B->>M: read prices, take stock per item
+    alt all items available
+        B->>M: create order
+        B-->>F: 201 order
+        F-->>U: order page
+    else not enough stock or error
+        B->>M: put stock back, restore cart
+        B-->>F: 409 reason
+        F-->>U: message, form kept
+    end
+```
+
+### Error handling & edge cases
+| Case | Handling |
+|---|---|
+| Server unreachable | Banner; product browsing still works; no automatic retries |
+| Session expired mid-use | Signed out locally with a clear message |
+| Server refuses a change | Banner or field message; local data unchanged |
+| Order double-submit, last unit contested, partial failure | One order; stock and cart restored (tested) |
+| Two simultaneous cart edits | Version check and up to 3 retries, then 409 |
+| Prices, titles, user names sent by a client | Ignored or rejected; the server uses its own |
+
+### Security notes
+- No secrets in code or git. `.env` untouched. Same cookie and CORS design as DEC-028.
+
+### Tests
+- Backend 36, frontend 37, all passing. Frontend lint and build clean.
+- `npm audit` for the frontend could not run at the end (registry unreachable); the backend audit was clean earlier (0 vulnerabilities).
+
+### Assumptions / open items / not done
+- **Backend ESLint not installed** (owner approved it). `npm install` failed twice: the npm registry was unreachable from this machine (SSL connect error). Needs: `npm install -D eslint @eslint/js globals` in `Backend/`, a flat config like the frontend's, a `lint` script, and fixes. Stopped after two attempts per `CLAUDE.md` section 4.
+- Product catalogue still static in the frontend (owner's choice); the next step would be loading products from the API.
+- Residual risk in DEC-035 (crash between taking stock and creating the order). No cross-tab sync. Guest carts not built. Nothing committed.
+
+---
+
+## [2026-12-10] TASK-005 — Backend milestone 1: auth and products API
+
+### Summary
+Created `Backend/`: an Express + MongoDB API with register, login, logout, current user and a products list/detail. It is tested, was run by hand against a real MongoDB 9.0.9 and is **not connected to the frontend**.
+
+### What was done
+- New `Backend/` app (files listed in `ARCHITECTURE.md` section 2b), on git branch `backend`.
+- Installed the approved packages (DEC-030). `npm audit`: 0 vulnerabilities.
+- `Backend/src/app.test.js`: 11 tests. All pass. Two of my first test expectations were wrong (CORS header behaviour, bracket query parsing); the code was already safe, so the tests were corrected and the reasons are in the test comments.
+- Docs: DEC-027 to DEC-031, `ARCHITECTURE.md`, `Backend/README.md`, `CLAUDE.md`.
+
+### How it was done
+1. Checked the npm package versions and deprecation status first.
+2. Built config, db, models, middleware, routes, app and server.
+3. Wrote tests against `mongodb-memory-server`, ran them, fixed, re-ran.
+
+### Why it was done this way
+- Decisions: DEC-027 (stack), DEC-028 (auth), DEC-029 (API and validation), DEC-030 (packages and tests), DEC-031 (seed).
+
+### Diagram
+```mermaid
+flowchart TD
+    R["Request"] --> H["helmet, CORS, 10 kb JSON limit, cookies"]
+    H --> L{"auth route?"}
+    L -- Yes --> RL["rate limit"] --> Z
+    L -- No --> Z["zod validation"]
+    Z -- invalid --> E["error handler: 400"]
+    Z -- valid --> RT["route handler"]
+    RT --> DB[("MongoDB")]
+    RT -- throws --> E
+    RT --> OK["JSON response"]
+```
+
+### Error handling & edge cases
+| Case | Handling |
+|---|---|
+| Missing or weak environment variables | Start-up stops, names the variable, never prints the value |
+| MongoDB unreachable | 5-second timeout, clear message, exit code 1 |
+| Duplicate email | 409 `EMAIL_TAKEN` |
+| Unknown email vs wrong password | Same 401 message; dummy hash keeps timing similar |
+| Unknown body fields, operator objects, bad ids, bad JSON, oversized body | 400 or 404 with the standard error shape |
+| Search with regex characters | Escaped, matched literally |
+| Unexpected error | Generic 500; detail only in the log |
+
+### Security notes
+- No secrets in code. `.env` is git-ignored; only `.env.example` (no values) exists.
+- Passwords hashed with argon2, never returned or logged. httpOnly cookie, CORS allow-list, helmet, rate limit.
+
+### Tests
+- Added 11 (config, auth, products, app). Run: all pass. `npm audit`: 0 vulnerabilities.
+- Manual run on 2026-12-10 against MongoDB 9.0.9 (throwaway database, dropped afterwards, settings passed inline so `.env` was not touched): seed twice gave 16 products (safe to repeat); health, search, register, `/me`, wrong-password login (401) and logout (204) all behaved as expected. Tests also pass on Node 26.15.0.
+
+### Assumptions / open items / not done
+- No ESLint in `Backend/` (needs approval). No cart, orders, reviews or wish list on the server. Frontend not connected.
+- Registering reveals existing emails; tokens cannot be revoked (DEC-028).
+- Nothing committed.
+
+---
+
 ## [2026-12-10] TASK-004 — Fix open items: review form and repo clean-up
 
 ### Summary

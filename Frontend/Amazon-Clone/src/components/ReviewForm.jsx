@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { actions } from '../store/reducer'
-import { currentUser } from '../store/selectors'
+import { formErrors } from '../api/client'
 import { useStore } from '../store/useStore'
 import { formValues, validate, without } from '../utils/validate'
 import Field from './Field'
@@ -11,19 +10,25 @@ const rules = {
   body: [(v) => v.length >= 10, 'Write at least 10 characters.'],
 }
 
-export default function ReviewForm({ productId, onDone }) {
-  const { state, dispatch } = useStore()
+export default function ReviewForm({ productId, onSaved, onCancel }) {
+  const { actions } = useStore()
   const [errors, setErrors] = useState({})
-  const user = currentUser(state)
+  const [busy, setBusy] = useState(false)
 
-  const onSubmit = (e) => {
+  const onSubmit = async (e) => {
     e.preventDefault()
     const values = formValues(e.currentTarget)
     const found = validate(rules, values)
     setErrors(found)
     if (Object.keys(found).length) return
-    dispatch(actions.saveReview({ productId, email: user.email, name: user.name, stars: Number(values.stars), headline: values.headline, body: values.body, date: new Date().toISOString() }))
-    onDone()
+    setBusy(true)
+    try {
+      await actions.saveReview(productId, { stars: Number(values.stars), headline: values.headline, body: values.body })
+      onSaved()
+    } catch (err) {
+      setErrors(formErrors(err))
+      setBusy(false)
+    }
   }
 
   return (
@@ -35,8 +40,9 @@ export default function ReviewForm({ productId, onDone }) {
         <textarea name="body" rows="4" maxLength={1000} aria-invalid={Boolean(errors.body)} required />
       </label>
       {errors.body && <span className="error" role="alert">{errors.body}</span>}
-      <button className="btn buy">Submit review</button>
-      <button type="button" className="btn" onClick={onDone}>Cancel</button>
+      {errors.form && <p className="error" role="alert">{errors.form}</p>}
+      <button className="btn buy" disabled={busy}>Submit review</button>
+      <button type="button" className="btn" onClick={onCancel}>Cancel</button>
     </form>
   )
 }

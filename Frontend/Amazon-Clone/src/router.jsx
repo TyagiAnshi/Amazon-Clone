@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router-dom'
 import App from './App'
 import Notice from './components/Notice'
 import RequireAuth from './components/RequireAuth'
+import WaitForSession from './components/WaitForSession'
 import Account from './pages/Account'
 import Cart from './pages/Cart'
 import Checkout from './pages/Checkout'
@@ -25,17 +26,23 @@ export const routes = [
       { path: 'product/:id', element: <Product /> },
       { path: 'search', element: <Search /> },
       { path: 'c/:slug', element: <Collection /> },
-      { path: 'cart', element: <Cart /> },
-      { path: 'wishlist', element: <Wishlist /> },
-      { path: 'login', element: <Login /> },
-      { path: 'register', element: <Register /> },
-      { path: 'account', element: <Account /> },
       {
-        element: <RequireAuth />,
+        // these pages depend on who is signed in, so they wait for the server's answer first
+        element: <WaitForSession />,
         children: [
-          { path: 'checkout', element: <Checkout /> },
-          { path: 'orders', element: <Orders /> },
-          { path: 'orders/:id', element: <OrderDetail /> },
+          { path: 'cart', element: <Cart /> },
+          { path: 'wishlist', element: <Wishlist /> },
+          { path: 'login', element: <Login /> },
+          { path: 'register', element: <Register /> },
+          { path: 'account', element: <Account /> },
+          {
+            element: <RequireAuth />,
+            children: [
+              { path: 'checkout', element: <Checkout /> },
+              { path: 'orders', element: <Orders /> },
+              { path: 'orders/:id', element: <OrderDetail /> },
+            ],
+          },
         ],
       },
       { path: '*', element: <Notice title="Page not found" message="The page you’re looking for doesn’t exist." /> },

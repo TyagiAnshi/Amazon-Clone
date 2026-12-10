@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom'
-import { actions } from '../store/reducer'
 import { useStore } from '../store/useStore'
 import { formatPrice } from '../utils/formatPrice'
 import { maxQty } from '../utils/pricing'
@@ -7,9 +6,9 @@ import Img from './Img'
 
 // One cart row, used on the cart page and (compact) in the product page sidebar
 export default function CartLine({ product, qty, compact = false }) {
-  const { dispatch } = useStore()
+  const { actions } = useStore()
   const { id, title, image, price } = product
-  const set = (n) => dispatch(actions.setQty(id, n))
+  const set = (n) => actions.setQty(id, n)
   return (
     <div className={`cart-line${compact ? ' compact' : ''}`}>
       <Link to={`/product/${id}`}><Img src={image} alt={title} /></Link>
@@ -21,7 +20,7 @@ export default function CartLine({ product, qty, compact = false }) {
           <span aria-label={`Quantity of ${title}`}>{qty}</span>
           <button aria-label={`Increase quantity of ${title}`} onClick={() => set(qty + 1)} disabled={qty >= maxQty(product)}>+</button>
         </div>
-        {!compact && <button className="link plain" onClick={() => dispatch(actions.remove(id))}>Delete</button>}
+        {!compact && <button className="link plain" onClick={() => actions.remove(id)}>Delete</button>}
       </div>
     </div>
   )

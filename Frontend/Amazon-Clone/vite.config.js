@@ -4,5 +4,7 @@ import react from '@vitejs/plugin-react'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  // In development the browser talks only to this server, which forwards /api to the backend, so cookies stay same-origin
+  server: { proxy: { '/api': 'http://localhost:4000' } },
   test: { environment: 'jsdom' },
 })

@@ -2,7 +2,7 @@ import { Link, Navigate, useLocation } from 'react-router-dom'
 import AuthForm from '../components/AuthForm'
 import usePageTitle from '../hooks/usePageTitle'
 import useReturnPath from '../hooks/useReturnPath'
-import { actions } from '../store/reducer'
+import { ApiError, formErrors } from '../api/client'
 import { currentUser } from '../store/selectors'
 import { useStore } from '../store/useStore'
 import { EMAIL } from '../utils/validate'
@@ -22,20 +22,22 @@ const rules = {
 
 export default function Register() {
   usePageTitle('Create account')
-  const { state, dispatch } = useStore()
+  const { state, actions } = useStore()
   const from = useReturnPath()
   const location = useLocation()
   if (currentUser(state)) return <Navigate to={from} replace />
 
-  const onValid = ({ name, email }) => {
-    const key = email.toLowerCase()
-    if (state.users.some((u) => u.email === key)) return { email: 'An account with this email already exists. Please sign in.' }
-    dispatch(actions.register(name, key))
+  const onValid = async ({ name, email, password }) => {
+    try {
+      await actions.register(name, email, password)
+    } catch (err) {
+      return err instanceof ApiError && err.code === 'EMAIL_TAKEN' ? { email: 'An account with this email already exists. Please sign in.' } : formErrors(err)
+    }
   }
 
   const footer = (
     <>
-      <p className="muted">Demo mode: only your name and email are kept, in this browser. The password is never saved.</p>
+      <p className="muted">Your password is stored hashed on the server, never as plain text.</p>
       <p>Already have an account? <Link className="link" to="/login" state={location.state}>Sign in</Link></p>
     </>
   )
