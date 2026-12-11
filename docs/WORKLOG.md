@@ -4,6 +4,33 @@ Newest first. One entry per task.
 
 ---
 
+## [2026-12-12] TASK-026 — Phone header and account menu
+
+### Summary
+The phone header is two tidy rows and the account link opens in one tap. Frontend tests (98) pass; lint clean.
+
+### What was done
+- `App.css`: phone header rules in the 760px block, a 360px rule, and the account menu hover rules inside `@media (hover: hover)`.
+- `components/Navbar.jsx`: `NavItem` takes a `className`; "Returns & Orders" gets `orders` so phones can hide it.
+- Audit: 15 pages at 390 and 360px on the live site had no sideways overflow.
+- DEC-055.
+
+### How it was done
+```mermaid
+flowchart TD
+  A[Header at 760px or less] --> R1[Row 1: logo, account, cart]
+  A --> R2[Row 2: search]
+  A --> R3[Row 3: Deliver to]
+  T[Tap Account] --> H{Device has hover?}
+  H -->|yes| M[Menu opens on hover or focus]
+  H -->|no| L[Link opens at once]
+```
+
+### Risks
+- Not tried on a physical phone. "Something else" the owner mentioned was not specified.
+
+---
+
 ## [2026-12-12] TASK-025 — Amazon Pay wallet
 
 ### Summary
