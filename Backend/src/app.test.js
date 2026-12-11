@@ -94,10 +94,19 @@ describe('auth', () => {
 
 describe('products', () => {
   it('lists, searches and filters', async () => {
-    expect((await request(app).get('/api/products')).body.products).toHaveLength(16)
+    expect((await request(app).get('/api/products')).body.products).toHaveLength(products.length)
     const hit = await request(app).get('/api/products').query({ q: 'airpods' })
     expect(hit.body.products.map((p) => p.title)).toContain('Apple AirPods Max')
     expect((await request(app).get('/api/products').query({ category: 'Tablets' })).body.products.every((p) => p.category === 'Tablets')).toBe(true)
+  })
+
+  it('filters groceries by subcategory, and an unknown or injected value matches nothing', async () => {
+    const dairy = (await request(app).get('/api/products').query({ category: 'Groceries', subcategory: 'dairy-eggs' })).body.products
+    expect(dairy.map((p) => p.title).sort()).toEqual(['Eggs', 'Ice Cream', 'Milk'])
+    expect(dairy.every((p) => p.subcategory === 'dairy-eggs')).toBe(true)
+    expect((await request(app).get('/api/products').query({ subcategory: 'nope' })).body.products).toHaveLength(0)
+    expect((await request(app).get('/api/products?subcategory[$ne]=x')).body.products).toHaveLength(products.length)
+    expect((await request(app).get('/api/products').query({ subcategory: 'x'.repeat(41) })).status).toBe(400)
   })
 
   it('treats search text literally and cannot be used to inject operators', async () => {
@@ -105,7 +114,7 @@ describe('products', () => {
     // Express does not build objects from brackets, so no operator can reach the database: the key is ignored and nothing is filtered
     const injected = await request(app).get('/api/products?q[$ne]=x')
     expect(injected.status).toBe(200)
-    expect(injected.body.products).toHaveLength(16)
+    expect(injected.body.products).toHaveLength(products.length)
     expect((await request(app).get('/api/products?q=a&q=b')).status).toBe(400) // repeated key becomes an array, which is not a string
   })
 
