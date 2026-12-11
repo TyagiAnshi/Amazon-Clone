@@ -31,7 +31,7 @@ The browser only ever talks to the dev server, which forwards `/api` to the back
 |---|---|---|
 | `/` | Home | no |
 | `/product/:id` | Product details, buy box, reviews | viewing no; add to cart, wish list and writing a review yes |
-| `/search`, `/c/:slug` | Search results, category collections (`/c/grocery`, `/c/coupons` and similar redirect to their own page) | no |
+| `/search`, `/c/:slug` | Search results with sorting and filters (department, reviews, price, discount, coupons); category collections (`/c/grocery`, `/c/coupons` and similar redirect to their own page) | no |
 | `/grocery` | Grocery & Gourmet Foods: category tree, tiles, banner, filters (category, reviews, price, discount, coupons) | no |
 | `/coupons` | Products with a coupon and a filter sidebar; coupons are charged at checkout until they end, once per product per shopper | no |
 | `/amazon-pay` | Amazon Pay hub (display only) | no |

@@ -15,7 +15,7 @@ export function installFakeApi({ user = null, cart = [], wishlist = [], orders =
     world.users.push({ id: `id-${u.email}`, password: 'longenough1', ...u })
     world.carts[u.email] = cart.map((l) => ({ ...l }))
     world.wishes[u.email] = [...wishlist]
-    world.orders[u.email] = [...orders]
+    world.orders[u.email] = orders.map((o) => ({ ...o })) // copies, so one test cancelling an order cannot change another test's data
     world.saved[u.email] = addresses.map((a, i) => ({ id: `ad${i + 1}`, ...a }))
   }
   if (user) {
@@ -52,7 +52,8 @@ export function installFakeApi({ user = null, cart = [], wishlist = [], orders =
       const productId = Number(reviewMatch[1])
       if (method === 'GET') return ok({ reviews: world.reviews.filter((r) => r.productId === productId) })
       if (!me()) return err(401, 'UNAUTHENTICATED', 'Please sign in.')
-      const review = { productId, name: me().name, ...body, date: '2026-12-10T10:00:00.000Z' }
+      const verified = world.orders[me().email].some((o) => o.status !== 'cancelled' && o.items.some((i) => i.id === productId))
+      const review = { productId, name: me().name, ...body, verified, date: '2026-12-10T10:00:00.000Z' }
       world.reviews = [review, ...world.reviews.filter((r) => !(r.productId === productId && r.name === me().name))]
       return ok({ review })
     }
@@ -113,6 +114,13 @@ export function installFakeApi({ user = null, cart = [], wishlist = [], orders =
       world.saved[email] = world.saved[email].filter((a) => a.id !== saved[1])
       return book()
     }
+    const cancel = path.match(/^\/orders\/(OD\w+)\/cancel$/)
+    if (cancel && method === 'POST') {
+      const order = world.orders[email].find((o) => o.id === cancel[1])
+      if (!order) return err(404, 'NOT_FOUND', 'Order not found.')
+      order.status = 'cancelled'
+      return ok({ order })
+    }
     if (method === 'GET' && path === '/orders') return ok({ orders: world.orders[email] })
     if (method === 'POST' && path === '/orders') {
       if (!lines.length) return err(400, 'CART_EMPTY', 'Your cart is empty.')
@@ -120,6 +128,7 @@ export function installFakeApi({ user = null, cart = [], wishlist = [], orders =
       const order = {
         id: `OD${String(world.orders[email].length + 1).padStart(12, '0')}`,
         date: '2026-12-10T10:00:00.000Z',
+        status: 'placed',
         payment: body.payment,
         address: body.address,
         items: lines.map((l) => ({ id: l.productId, title: getProduct(l.productId).title, qty: l.qty, price: couponPrice(getProduct(l.productId), used), couponPercent: couponPercent(getProduct(l.productId), used) })),

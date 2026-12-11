@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import DisabledFilters from '../components/DisabledFilters'
+import FilterPanel from '../components/FilterPanel'
 import Img from '../components/Img'
 import ProductGrid from '../components/ProductGrid'
 import RadioGroup from '../components/RadioGroup'
-import { discountSteps, groceryCategories, groceryDisplayFilters, groceryTiles, priceBuckets } from '../data/grocery'
+import { discountSteps, priceBuckets } from '../data/filters'
+import { groceryCategories, groceryDisplayFilters, groceryTiles } from '../data/grocery'
 import { products } from '../data/products'
 import usePageTitle from '../hooks/usePageTitle'
 import { filterProducts, NO_FILTER } from '../utils/productFilter'
@@ -36,7 +38,7 @@ export default function Grocery() {
         {quick.map((s) => <Link key={s} to={`?type=${s}`} aria-current={s === slug ? 'page' : undefined}>{label(s)}</Link>)}
       </nav>
       <div className="filter-layout">
-        <aside className="filters" aria-label="Filters">
+        <FilterPanel>
           <nav aria-label="Category" className="cat-tree">
             <h2>Category</h2>
             <Link to="/grocery" aria-current={slug ? undefined : 'page'}><b>Grocery & Gourmet Foods</b></Link>
@@ -50,7 +52,7 @@ export default function Grocery() {
             <label className="radio"><input type="checkbox" checked={coupon} onChange={(e) => setCoupon(e.target.checked)} /> Coupons</label>
           </fieldset>
           <DisabledFilters groups={groceryDisplayFilters} />
-        </aside>
+        </FilterPanel>
         <div className="grocery-main">
           <h1>Grocery & Gourmet Foods</h1>
           <nav className="gtiles" aria-label="Shop by category">

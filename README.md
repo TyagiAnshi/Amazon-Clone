@@ -92,7 +92,8 @@ Auth, products, cart, wish list, orders and reviews are under `/api`. The full e
 - The catalogue is not loaded from the API.
 - Sample coupons end on 31 Jan 2027 (`COUPON_ENDS` in `src/data/products.js`) and work once per product per shopper. Two orders placed at the very same moment could both get a coupon (DEC-044).
 - Amazon Pay and the grayed-out filter groups are display only.
-- Review averages on product pages do not change, and "verified purchase" is not checked.
+- Review averages on product pages do not change. "Verified Purchase" is decided by the server from the writer's orders, and the generated sample reviews carry no badge.
+- Orders can be cancelled (stock and coupon come back) but there are no returns, because the demo has no delivered state.
 - MongoDB runs standalone (no transactions), so a server crash in the middle of placing an order could leave stock reduced without an order. This is documented in DEC-035.
 
 ## Deploying

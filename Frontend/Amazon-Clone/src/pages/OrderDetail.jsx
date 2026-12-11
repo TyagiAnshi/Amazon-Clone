@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import Img from '../components/Img'
 import Notice from '../components/Notice'
@@ -11,7 +12,8 @@ import { formatPrice } from '../utils/formatPrice'
 
 export default function OrderDetail() {
   const { id } = useParams()
-  const { state } = useStore()
+  const { state, actions } = useStore()
+  const [asking, setAsking] = useState(false)
   const placed = useLocation().state?.placed === true
   // the server only sends this user's orders, so another user's order id is simply not found
   const order = state.orders.find((o) => o.id === id)
@@ -24,7 +26,9 @@ export default function OrderDetail() {
     <main className="orders">
       {placed && <p className="info" role="status">✓ Order placed, thank you! A confirmation is shown below.</p>}
       <h1>Order # {order.id}</h1>
-      <p className="muted">Placed on {formatDate(order.date)} · Arriving by <b>{formatDate(order.date, 3)}</b></p>
+      {order.status === 'cancelled'
+        ? <p className="muted">Placed on {formatDate(order.date)} · <b className="cancelled">Cancelled</b></p>
+        : <p className="muted">Placed on {formatDate(order.date)} · Arriving by <b>{formatDate(order.date, 3)}</b></p>}
       <div className="order">
         <h2>Delivering to</h2>
         <p>{address.fullName}<br />{address.line1}<br />{address.city}, {address.state} {address.pincode}<br />Mobile: {address.phone}</p>
@@ -43,6 +47,11 @@ export default function OrderDetail() {
           </div>
         ))}
         <p className="cart-total">Order total: <b>{formatPrice(orderTotal(order))}</b></p>
+        {order.status !== 'cancelled' && (asking ? (
+          <p role="group" aria-label="Confirm cancel">Cancel this order? The items go back into stock.{' '}
+            <button className="btn" onClick={async () => { if (await actions.cancelOrder(order.id)) setAsking(false) }}>Yes, cancel order</button>{' '}
+            <button className="link plain" onClick={() => setAsking(false)}>Keep order</button></p>
+        ) : <button className="btn" onClick={() => setAsking(true)}>Cancel order</button>)}
       </div>
     </main>
   )

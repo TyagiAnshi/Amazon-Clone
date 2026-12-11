@@ -4,7 +4,7 @@ import { couponLive, couponPercent, couponPrice, couponProducts } from '../data/
 import { products } from '../data/products'
 import { formatPrice } from './formatPrice'
 import { discountPercent, maxQty } from './pricing'
-import { filterProducts, NO_FILTER } from './productFilter'
+import { filterProducts, NO_FILTER, sortProducts } from './productFilter'
 import { EMAIL, validate, without } from './validate'
 
 describe('validate', () => {
@@ -116,5 +116,22 @@ describe('coupon rules', () => {
       expect([0, 5, 10, 15]).toContain(x.coupon)
       expect(Number.isNaN(Date.parse(x.couponEnds))).toBe(false)
     }
+  })
+})
+
+describe('sortProducts', () => {
+  const list = [{ id: 1, price: 300, mrp: 400, rating: 4 }, { id: 2, price: 100, mrp: 400, rating: 5 }, { id: 3, price: 200, mrp: 220, rating: 5 }]
+  const ids = (key) => sortProducts(list, key).map((p) => p.id)
+  it('sorts by price, rating (ties keep their order) and discount', () => {
+    expect(ids('price-asc')).toEqual([2, 3, 1])
+    expect(ids('price-desc')).toEqual([1, 3, 2])
+    expect(ids('rating')).toEqual([2, 3, 1])
+    expect(ids('discount')).toEqual([2, 1, 3])
+  })
+  it('keeps the catalogue order for featured or an unknown key, and never changes the input', () => {
+    expect(ids('featured')).toEqual([1, 2, 3])
+    expect(ids('<script>')).toEqual([1, 2, 3])
+    ids('price-asc')
+    expect(list.map((p) => p.id)).toEqual([1, 2, 3])
   })
 })

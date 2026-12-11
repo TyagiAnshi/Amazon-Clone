@@ -42,7 +42,7 @@ export default function Reviews({ product }) {
             <p className="reviewer"><span className="avatar">{r.name[0]}</span>{r.name}</p>
             <p><Stars rating={r.stars} /> <b>{r.headline}</b></p>
             <p className="muted">Reviewed in India on {r.date}</p>
-            {!r.own && <p className="verified">Verified Purchase</p>}
+            {r.verified && <p className="verified">Verified Purchase</p>}
             <p>{r.body}</p>
           </article>
         ))}

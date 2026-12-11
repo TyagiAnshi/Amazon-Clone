@@ -4,6 +4,88 @@ Newest first. One entry per task.
 
 ---
 
+## [2026-12-12] TASK-021 — Mobile layout pass
+
+### Summary
+All 13 main pages now fit a 390 px phone screen, and the filter sidebars collapse behind a button. Frontend 76 tests pass (1 new); lint and build clean; checked in a real browser. No backend change.
+
+### What was done
+- `components/FilterPanel.jsx` used by `pages/Search.jsx`, `pages/Grocery.jsx`, `pages/Coupons.jsx`.
+- `App.css`: phone rules moved into one final block (this fixed the Amazon Pay and Customer Service overflow), Grocery menu scrolls, smaller tiles and banners.
+- DEC-050.
+
+### How it was done
+```mermaid
+flowchart LR
+  M[Measure scrollWidth at 390 px on 13 pages] --> F{Overflow?}
+  F -->|Customer Service 694, Pay 119, Grocery 37| C[Move phone CSS last, minmax 0 1fr, scrolling menu]
+  C --> M2[Measure again: all 0]
+  S[Long filter lists] --> P[FilterPanel: Show filters button under 800 px]
+```
+
+### Risks
+- Only 390 px and the desktop sizes were measured.
+
+---
+
+## [2026-12-12] TASK-020 — Order cancellation and verified purchase
+
+### Summary
+Placed orders can be cancelled (stock and coupon come back), and reviews are marked "Verified Purchase" only for real buyers. Backend 59 tests pass (11 new); frontend 75 (3 new); lint and build clean.
+
+### What was done
+- Backend: `models/Order.js` (`status`, `cancelledAt`), `routes/orders.js` (`POST /:id/cancel`, status in the reply, coupon check ignores cancelled orders), `models/Review.js` (`verified`), `routes/reviews.js` (computes it, returns it), tests in `features.test.js`.
+- Frontend: `store/actions.js` (`cancelOrder`; `run` accepts a function patch), `store/selectors.js`, `pages/OrderDetail.jsx`, `pages/Orders.jsx`, `components/Reviews.jsx`, `App.css`, `test/fakeApi.js` (copies orders, cancel route), tests.
+- DEC-049; README, Backend README and ARCHITECTURE updated.
+
+### How it was done
+```mermaid
+sequenceDiagram
+  participant U as Shopper
+  participant S as POST /api/orders/:id/cancel
+  participant DB as MongoDB
+  U->>S: Cancel (after confirming)
+  S->>DB: findOneAndUpdate placed to cancelled (owner only)
+  alt this call flipped it
+    S->>DB: stock += qty for each item
+  end
+  S-->>U: order with status
+  Note over S,DB: Reviews: saved with verified = has a not-cancelled order for the product
+```
+
+### Risks
+- No transactions: a crash after the flip could leave stock unrestored (logged).
+- A review keeps its badge if the order is cancelled later.
+
+---
+
+## [2026-12-12] TASK-019 — Search sorting and filters
+
+### Summary
+The search page can sort and filter results. Frontend 72 tests pass (5 new); lint and build clean. No backend change.
+
+### What was done
+- `pages/Search.jsx` (sort select, sidebar filters, clear), `utils/productFilter.js` (`sortProducts`), `data/filters.js` (shared price, discount and sort choices; moved out of `data/grocery.js`), `pages/Grocery.jsx` (import), `App.css`.
+- Tests: sort function (price, rating ties, discount, unknown key, input unchanged) and the page (sorts, department, reviews, price, empty message, clear, reset on a new search).
+- DEC-048.
+
+### How it was done
+```mermaid
+flowchart LR
+  Q[Search words] --> F[Matching products]
+  F --> D[Department options]
+  F --> P[filterProducts]
+  S[Sidebar: department, reviews, price, discount, coupons] --> P
+  P --> O[sortProducts]
+  C[Sort select] --> O
+  O --> G[Results grid]
+```
+
+### Risks
+- Filters and sort are not in the URL.
+
+---
+
 ## [2026-12-12] TASK-018 — "All" side menu and closable cart panel
 
 ### Summary

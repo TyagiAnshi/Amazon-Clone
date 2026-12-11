@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import DisabledFilters from '../components/DisabledFilters'
+import FilterPanel from '../components/FilterPanel'
 import ProductCard from '../components/ProductCard'
 import RadioGroup from '../components/RadioGroup'
 import { couponPercent, couponPrice, couponProducts } from '../data/coupons'
@@ -42,7 +43,7 @@ export default function Coupons() {
         <Link to="/coupons" aria-current="page">Coupons</Link>
       </nav>
       <div className="filter-layout">
-        <aside className="filters" aria-label="Filters">
+        <FilterPanel>
           {active.length > 0 && (
             <section>
               <h2>Filtered by</h2>
@@ -64,7 +65,7 @@ export default function Coupons() {
             <label>Minimum discount<input type="range" min={0} max={TOP_DISCOUNT} value={f.minDiscount} onChange={(e) => set({ minDiscount: Number(e.target.value) })} /></label>
           </fieldset>
           <DisabledFilters groups={displayFilters} />
-        </aside>
+        </FilterPanel>
         <section aria-label="Results">
           <p className="muted" role="status">{shown.length} {shown.length === 1 ? 'result' : 'results'}</p>
           {shown.length ? (
