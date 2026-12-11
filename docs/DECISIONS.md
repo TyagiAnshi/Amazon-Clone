@@ -13,6 +13,32 @@ Newest first. Never delete a record. Mark old ones `Superseded by DEC-###` inste
 
 ---
 
+## DEC-040 — Amazon Pay hub is display only; Customer Service uses real orders
+- **Date:** 2026-12-12
+- **Status:** Accepted (owner chose these options)
+- **Related task:** TASK-011
+- **Related:** DEC-023 (no payment data), DEC-024 (navigation)
+
+### Decision
+- **Amazon Pay** (`/amazon-pay`, `src/pages/AmazonPay.jsx`, `src/data/amazonPay.js`) copies the layout of the reference page: balance card (always ₹0), tile sections and four promo banners. There is **no wallet, no backend and no stored data**. Every tile and shortcut is a button that shows "<name> isn’t available in the demo yet." in a status message. This keeps DEC-023 (no payment details collected).
+- **Icons** are plain emoji and the heading is plain text, not Amazon's logos or artwork.
+- **Customer Service** (`/customer-service`, `src/pages/CustomerService.jsx`, `src/data/help.js`) shows: a greeting, the user's latest order with links to its page, the user's orders as tiles in the Orders tab (4 at a time, "Load more"), 8 help topics that expand in place (native `<details>`), and a search box that filters them as you type. The other tabs show "Nothing here yet." Orders come from the store (already loaded from the API), so there is no new endpoint. A signed-out visitor sees the page with Sign-in links where orders would be.
+- **Help text is written to describe this demo** (for example "No payment is taken in this demo, so there is nothing to refund"), not the real Amazon.
+- The nav bar links both pages directly: `sections` entries may carry `to`, and `Navbar` uses it.
+- The "Managing Prime", Devices and Digital Content tiles from the reference were left out; the three tiles shown all lead to a page that exists.
+
+### Alternatives considered
+- A simulated wallet with balance, add money and transactions (new model and endpoints; larger and closer to real payments).
+- Static sample order tiles (no link to the user's real orders).
+- Help topics as links to other pages, or display only.
+
+### Consequences
+- Amazon Pay has no behaviour to break, but also nothing real to use.
+- Order status ("Refund complete") does not exist in the data, so the order card shows the arrival date instead.
+- Later, a real wallet would need its own decision record.
+
+---
+
 ## DEC-039 — Fewer nav tabs, 22 more devices, cart sidebar on every shopping page
 - **Date:** 2026-12-12
 - **Status:** Accepted (owner requested it and chose the options below)

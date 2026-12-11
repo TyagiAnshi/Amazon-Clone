@@ -14,14 +14,14 @@ export const groceryTabs = [
   { slug: 'household-pets', label: 'Household & pets' },
 ]
 
-// A section without `list` has no products in this demo yet
+// A section without `list` has no products in this demo yet; one with `to` is a page of its own
 export const sections = [
   { slug: 'deals', label: 'Today’s Deals', list: () => sortedBy(discountPercent) },
   { slug: 'coupons', label: 'Coupons' },
-  { slug: 'amazon-pay', label: 'Amazon Pay' },
+  { slug: 'amazon-pay', label: 'Amazon Pay', to: '/amazon-pay' },
   { slug: 'grocery', label: 'Grocery', list: () => inCategories('Groceries'), tabs: groceryTabs },
   { slug: 'mobiles', label: 'Mobiles', list: () => inCategories('Smartphones', 'Mobile Accessories', 'Tablets') },
   { slug: 'electronics', label: 'Electronics', list: () => inCategories('Smartphones', 'Mobile Accessories', 'Tablets', 'Laptops') },
   { slug: 'bestsellers', label: 'Bestsellers', list: () => sortedBy((p) => p.rating) },
-  { slug: 'customer-service', label: 'Customer Service' },
+  { slug: 'customer-service', label: 'Customer Service', to: '/customer-service' },
 ]

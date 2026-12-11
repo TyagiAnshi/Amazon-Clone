@@ -42,7 +42,7 @@ export default function Navbar() {
       </div>
       <nav className="subnav">
         <Link to="/search"><b>☰ All</b></Link>
-        {sections.map((s) => <Link key={s.slug} to={`/c/${s.slug}`}>{s.label}</Link>)}
+        {sections.map((s) => <Link key={s.slug} to={s.to ?? `/c/${s.slug}`}>{s.label}</Link>)}
       </nav>
     </header>
   )

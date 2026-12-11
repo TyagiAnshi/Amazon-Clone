@@ -7,6 +7,8 @@ import StoreProvider from './store/StoreProvider'
 import { installFakeApi } from './test/fakeApi'
 
 const asha = { name: 'Asha Rao', email: 'asha@example.com' }
+const address = { fullName: 'Asha Rao', phone: '9876543210', pincode: '110001', line1: '1 Main Road', city: 'Delhi', state: 'Delhi' }
+const anOrder = (n) => ({ id: `OD${n}`, date: '2026-12-10T10:00:00.000Z', payment: 'cod', address, items: [{ id: 15, qty: 1, price: 599 }] })
 let server
 
 // `signedIn` starts the fake server with Asha signed in; other options seed her data
@@ -401,5 +403,50 @@ describe('product reviews', () => {
     server.failNext('GET', /reviews$/, 500, 'SERVER_ERROR', 'x')
     openAt('/product/1')
     expect(await screen.findByText(/could not be loaded/)).toBeTruthy()
+  })
+})
+
+describe('Amazon Pay and Customer Service', () => {
+  it('links both pages from the navigation bar', async () => {
+    renderAt('/')
+    expect((await screen.findByRole('link', { name: 'Amazon Pay' })).getAttribute('href')).toBe('/amazon-pay')
+    expect(screen.getByRole('link', { name: 'Customer Service' }).getAttribute('href')).toBe('/customer-service')
+  })
+
+  it('shows the Amazon Pay hub and says plainly that a service is not available', async () => {
+    renderAt('/amazon-pay')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Amazon Pay' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Bill Payments' })).toBeTruthy()
+    expect(screen.getByText('₹0')).toBeTruthy()
+    expect(screen.queryByRole('status')).toBeNull()
+    click('Flights')
+    expect(screen.getByRole('status').textContent).toBe('Flights isn’t available in the demo yet.')
+  })
+
+  it('greets the user, lists their orders with Load more, and filters help topics', async () => {
+    renderAt('/customer-service', { signedIn: true, orders: [1, 2, 3, 4, 5].map(anOrder) })
+    expect(await screen.findByRole('heading', { name: 'Hi, Asha' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Track your package' }).getAttribute('href')).toBe('/orders/OD1')
+    // one tile in "Get help with your order" plus the first four in the Orders tab
+    expect(screen.getAllByRole('link', { name: /Ordered on/ })).toHaveLength(5)
+    click('Load more ›')
+    expect(screen.getAllByRole('link', { name: /Ordered on/ })).toHaveLength(6)
+    expect(screen.queryByRole('button', { name: 'Load more ›' })).toBeNull()
+
+    click('Subscriptions', 'tab')
+    expect(screen.getByText('Nothing here yet.')).toBeTruthy()
+
+    expect(document.querySelectorAll('details')).toHaveLength(8)
+    fill('Search our help content', 'refund')
+    expect(document.querySelectorAll('details')).toHaveLength(1)
+    expect(screen.getByText(/nothing to refund/)).toBeTruthy()
+    fill('Search our help content', 'zzz')
+    expect(screen.getByText(/No help topics match “zzz”/)).toBeTruthy()
+  })
+
+  it('asks a signed-out visitor to sign in to see orders', async () => {
+    renderAt('/customer-service')
+    expect(await screen.findByRole('heading', { name: 'Hi, there' })).toBeTruthy()
+    expect(screen.getAllByRole('link', { name: 'Sign in' })).toHaveLength(2)
   })
 })

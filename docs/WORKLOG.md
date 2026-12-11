@@ -4,6 +4,37 @@ Newest first. One entry per task.
 
 ---
 
+## [2026-12-12] TASK-011 — Amazon Pay hub and Customer Service page
+
+### Summary
+Two new pages linked from the nav bar. Frontend 45 tests pass (4 new); lint and build clean; both pages checked in a real browser. No backend change.
+
+### What was done
+- **Amazon Pay:** `pages/AmazonPay.jsx`, `data/amazonPay.js`. Display only (DEC-040).
+- **Customer Service:** `pages/CustomerService.jsx`, `data/help.js`. Uses the loaded orders; help topics expand in place and filter by the search box.
+- `router.jsx` (two routes; Customer Service sits under `WaitForSession` so the greeting is right on first paint), `data/navigation.js` (`to` on two sections), `components/Navbar.jsx`, `App.css`.
+- Tests: nav links, Amazon Pay notice, Customer Service orders with Load more and topic search, and the signed-out view.
+- DEC-040; README and ARCHITECTURE updated.
+
+### How it was done
+```mermaid
+flowchart TD
+  N[Nav bar] -->|Amazon Pay| P[AmazonPay: tiles]
+  P -->|click| M[status: not available in the demo]
+  N -->|Customer Service| C[CustomerService]
+  S[(store: user, orders)] --> C
+  C --> L[latest order card]
+  C --> T[Orders tab: 4 tiles + Load more]
+  C --> H[help topics] -->|search box| F[filtered list]
+```
+
+### Risks
+- Everything on Amazon Pay is a placeholder by design.
+- The reference's "Refund complete" status has no data behind it, so it is not shown.
+- Frontend-only change: the live site updates when `frontend` is merged to `main`; no re-seed is needed for this task.
+
+---
+
 ## [2026-12-12] TASK-010 — Nav tabs, more devices, cart sidebar on every page
 
 ### Summary
