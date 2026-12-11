@@ -4,6 +4,31 @@ Newest first. One entry per task.
 
 ---
 
+## [2026-12-11] TASK-007 — ESLint for `Backend/`
+
+### Summary
+Closed the lint gap left by TASK-006. `npm run lint` now works in `Backend/` and is clean; the 36 backend tests still pass.
+
+### What was done
+- Installed dev dependencies `eslint`, `@eslint/js`, `globals` (owner-approved 2026-12-10; see DEC-030).
+- Added `Backend/eslint.config.js` and the `lint` script in `Backend/package.json`.
+- Lint found one issue: unused `next` in `errorHandler` (`src/middleware/errors.js`). It must stay for Express, so a single commented `eslint-disable-next-line` was added instead of loosening the rule.
+- Updated DEC-030, `CLAUDE.md` and `Backend/README.md`.
+
+### How it was done
+```mermaid
+flowchart LR
+  A[npm install -D eslint, @eslint/js, globals] --> B[eslint.config.js + lint script]
+  B --> C[npm run lint: 1 error]
+  C --> D[targeted disable with reason]
+  D --> E[lint clean, 36 tests pass]
+```
+
+### Risks
+- The npm install printed a warning that `argon2`, `fsevents` and `mongodb-memory-server` have install scripts not covered by `allowScripts`. Tests and hashing still work; this is npm 11 notice only.
+
+---
+
 ## [2026-12-10] TASK-006 — Server cart, wish list, orders, reviews; frontend connected to the API
 
 ### Summary

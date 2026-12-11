@@ -153,7 +153,7 @@ Tests run against an in-memory MongoDB (`mongodb-memory-server`), so they need n
 
 ### Consequences
 - The first test run downloads a MongoDB binary.
-- **No ESLint is set up in `Backend/` yet.** The owner approved adding it on 2026-12-10 (TASK-006), but the install failed twice because the npm registry was unreachable from this machine (SSL connect error). Still to do: `npm install -D eslint @eslint/js globals` in `Backend/` (versions matching the frontend), an `eslint.config.js`, a `lint` script, and fixing what it finds. This is a gap against `CLAUDE.md` section 5 until done.
+- **ESLint added 2026-12-11 (TASK-007):** `eslint`, `@eslint/js`, `globals` as dev dependencies, matching the frontend's major versions. `Backend/eslint.config.js` uses the recommended rules with Node globals; `npm run lint` is clean. One targeted `eslint-disable-next-line` sits on `errorHandler` in `src/middleware/errors.js`, because Express needs the unused 4th argument `next` to treat it as an error handler.
 
 ---
 

@@ -12,6 +12,7 @@ export class HttpError extends Error {
 export const notFound = (req, res) => res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found.' } })
 
 // Express needs the 4-argument signature to treat this as an error handler
+// eslint-disable-next-line no-unused-vars -- `next` must stay so Express sees 4 arguments
 export function errorHandler(err, req, res, next) {
   if (err instanceof HttpError) return res.status(err.status).json({ error: { code: err.code, message: err.message } })
   if (err instanceof ZodError) return res.status(400).json({ error: { code: 'INVALID_INPUT', message: 'Some fields are invalid.', fields: err.issues.map((i) => ({ field: i.path.join('.'), message: i.message })) } })

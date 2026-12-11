@@ -12,7 +12,7 @@ Standing rules for every session in this repo. Read this file fully before doing
   - `Backend/` – all backend code and data (Express + MongoDB API, see DEC-019 and DEC-027; setup in `Backend/README.md`). Nothing backend-related goes in `Frontend/`.
   - `tests/` – tests (none yet; tests sit beside the code in `src/` as `*.test.js(x)`, see DEC-020)
   - `docs/` – documentation (decision log lives here)
-- **Run backend (from `Backend/`):** `npm install` · `npm run dev` · `npm test` · lint: not set up yet, install pending (DEC-030). Needs MongoDB and `.env` (see `Backend/.env.example`).
+- **Run backend (from `Backend/`):** `npm install` · `npm run dev` · `npm test` · `npm run lint` (DEC-030). Needs MongoDB and `.env` (see `Backend/.env.example`).
 - **Run frontend (from `Frontend/Amazon-Clone/`):** `npm install` · `npm run dev` · test: `npm test` · `npm run lint` · `npm run build`
 - **Off-limits without asking:** `.env*`, `infra/`, DB migrations already applied, CI config
 

@@ -8,7 +8,7 @@ Express + MongoDB API. The frontend uses it (in development through the Vite pro
 3. `npm install`
 4. `npm run seed` loads the 16 products. `npm run dev` starts the API (default port 4000; the frontend's dev proxy expects 4000).
 
-`npm test` runs the tests against an in-memory MongoDB (the first run downloads a MongoDB binary).
+`npm test` runs the tests against an in-memory MongoDB (the first run downloads a MongoDB binary). `npm run lint` runs ESLint.
 
 ## Endpoints
 | Method and path | Auth | Purpose |
