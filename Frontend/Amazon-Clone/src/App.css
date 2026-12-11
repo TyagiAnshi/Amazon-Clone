@@ -322,9 +322,9 @@ button.nav-item { background: none; border: 0; color: inherit; font: inherit; te
 .acct-card { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; flex: 0 0 auto; min-width: 190px; max-width: 260px; padding: 0 0 12px; border: 1px solid #ddd; border-radius: 12px; background: #fff; overflow: hidden; }
 .acct-card > span, .acct-card > b { padding: 0 14px; }
 .acct-card > span:only-child { padding: 14px; }
-.thumbs { display: flex; align-items: center; gap: 8px; min-height: 90px; padding: 10px 14px; background: #f3f3f3; }
-.thumbs img { width: 52px; height: 52px; object-fit: contain; }
-.thumbs span { font-size: 32px; }
+.acct-thumbs { display: flex; align-items: center; gap: 8px; min-height: 90px; padding: 10px 14px; background: #f3f3f3; }
+.acct-thumbs img { width: 52px; height: 52px; object-fit: contain; }
+.acct-thumbs span { font-size: 32px; }
 .addresses { max-width: 900px; margin: 24px auto; padding: 0 16px; }
 .address-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin: 16px 0 24px; padding: 0; list-style: none; }
 .address-cards li { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid #ccc; border-radius: 8px; }

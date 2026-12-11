@@ -13,7 +13,7 @@ function OrderCard({ order }) {
   const shown = order.items.slice(0, 3).map((i) => findProduct(state, i.id)).filter(Boolean)
   return (
     <Link className="acct-card" to={`/orders/${order.id}`} aria-label={`Order ${order.id}, ${count} ${count === 1 ? 'item' : 'items'}`}>
-      <div className="thumbs">
+      <div className="acct-thumbs">
         {shown.map((p) => <Img key={p.id} src={p.image} alt="" />)}
         {order.items.length > 3 && <b>+{order.items.length - 3}</b>}
       </div>
@@ -59,7 +59,7 @@ export default function Account() {
           <h2><Link to="/wishlist">Lists & Registries ›</Link></h2>
           <div className="acct-row">
             <Link className="acct-card" to="/wishlist">
-              <div className="thumbs">{listCover ? <Img src={listCover.image} alt="" /> : <span aria-hidden="true">♡</span>}</div>
+              <div className="acct-thumbs">{listCover ? <Img src={listCover.image} alt="" /> : <span aria-hidden="true">♡</span>}</div>
               <b>Shopping List</b>
               <span>Private • default ({state.wishlist.length})</span>
             </Link>
