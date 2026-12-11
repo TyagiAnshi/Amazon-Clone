@@ -77,7 +77,7 @@ export default function Checkout() {
       </form>
       <aside className="buybox">
         <h2>Order summary</h2>
-        {lines.map(({ product, qty }) => <p key={product.id}>{product.title} × {qty}<br /><b>{formatPrice(product.price * qty)}</b></p>)}
+        {lines.map(({ product, qty, pay }) => <p key={product.id}>{product.title} × {qty}<br /><b>{formatPrice(pay * qty)}</b></p>)}
         <p>Delivery: <b>FREE</b></p>
         <p className="price">Total: {formatPrice(subtotal(lines))}</p>
       </aside>

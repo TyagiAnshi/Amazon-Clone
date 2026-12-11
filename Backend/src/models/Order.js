@@ -1,7 +1,7 @@
 import mongoose from 'mongoose'
 
-// Items keep the title and price as they were when ordered, so later catalogue changes never rewrite history
-const itemSchema = new mongoose.Schema({ productId: Number, title: String, qty: Number, price: Number }, { _id: false })
+// Items keep the title and the price paid (after any coupon) as they were when ordered, so later catalogue changes never rewrite history
+const itemSchema = new mongoose.Schema({ productId: Number, title: String, qty: Number, price: Number, couponPercent: Number }, { _id: false })
 
 const orderSchema = new mongoose.Schema(
   {

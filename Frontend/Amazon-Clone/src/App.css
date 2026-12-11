@@ -193,6 +193,7 @@ a.btn { text-decoration: none; }
 .form label.radio { flex-direction: row; align-items: center; gap: 8px; font-weight: normal; }
 
 @media (max-width: 1100px) { .cart-side { display: none; } }
+@media (max-width: 800px) { .pay-layout, .cs-layout { grid-template-columns: 1fr; } }
 @media (max-width: 1100px) { .pdp-top { grid-template-columns: 1fr 1fr; } .buybox { grid-column: 1 / -1; } }
 
 @media (max-width: 760px) {
@@ -203,3 +204,85 @@ a.btn { text-decoration: none; }
   .search { order: 1; flex-basis: 100%; }
 }
 .form textarea { padding: 8px; border: 1px solid #888; border-radius: 4px; font: inherit; resize: vertical; }
+
+/* Amazon Pay hub */
+.pay { max-width: 1200px; margin: 0 auto; padding: 0 16px 24px; }
+.pay-head { margin: 16px 0; font-size: 28px; }
+.pay-head span { color: #f90; }
+.pay .info { margin-bottom: 12px; }
+.pay-layout { display: grid; grid-template-columns: 260px 1fr; gap: 16px; align-items: start; }
+.pay-main { display: flex; flex-direction: column; gap: 14px; }
+.pay-card { padding: 16px 20px; background: #fff; }
+.pay-card h2 { margin-bottom: 12px; font-size: 20px; }
+.pay-balance { display: flex; flex-direction: column; gap: 10px; }
+.pay-amount { float: right; color: #067d62; }
+.pay-tiles { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.pay-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 120px; padding: 8px; border: 0; background: none; font-size: 14px; cursor: pointer; }
+.pay-tile span { font-size: 30px; }
+.pay-tile:hover { color: #c7511f; }
+.pay-banner { padding: 56px 40px; border: 0; background: linear-gradient(90deg, #f7d95f, #f5b740); font-size: 28px; font-weight: 700; text-align: left; cursor: pointer; }
+
+/* Customer Service */
+.cs-hero { padding: 28px 24px 24px; background: #2f6d85; color: #fff; }
+.cs-hero p { margin: 8px 0 16px; font-size: 20px; }
+.cs-hero input { width: 100%; max-width: 520px; padding: 10px 14px; border: 1px solid #ddd; border-radius: 8px; font-size: 15px; }
+.cs-layout { display: grid; grid-template-columns: minmax(280px, 1fr) 2fr; gap: 16px; max-width: 1300px; margin: -8px auto 24px; padding: 0 16px; }
+.cs-layout > div { display: flex; flex-direction: column; gap: 16px; }
+.cs-card { padding: 20px; background: #fff; }
+.cs-card h2 { margin-bottom: 12px; font-size: 22px; }
+.cs-card details { margin-bottom: 8px; padding: 12px 14px; border: 1px solid #ddd; border-radius: 6px; }
+.cs-card summary { display: flex; flex-direction: column; gap: 4px; font-size: 17px; cursor: pointer; }
+.cs-card summary small { color: #565959; font-size: 13px; }
+.cs-card details p { margin-top: 8px; font-size: 14px; }
+.cs-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.cs-chips a { padding: 8px 14px; border-radius: 18px; background: #e6f0fa; color: #0b5cad; font-size: 14px; }
+.cs-tabs { display: flex; gap: 8px; margin-bottom: 14px; border-bottom: 2px solid #ddd; overflow-x: auto; white-space: nowrap; }
+.cs-tabs button { padding: 10px 14px; border: 0; border-bottom: 3px solid transparent; background: none; font-size: 16px; cursor: pointer; }
+.cs-tabs button[aria-selected='true'] { border-bottom-color: #0b5cad; color: #0b5cad; font-weight: 700; }
+.cs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-bottom: 8px; }
+.cs-tile { display: flex; align-items: center; gap: 14px; padding: 14px; border: 1px solid #ddd; border-radius: 8px; background: #f9fafa; }
+.cs-tile:hover { border-color: #007185; }
+.cs-tile img { width: 56px; height: 56px; object-fit: contain; }
+.cs-tile span { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cs-tile small { color: #565959; }
+
+/* Coupons page */
+.coupons, .grocery { max-width: 1500px; margin: 0 auto; padding: 0 16px 24px; }
+.coupons h1, .grocery h1 { margin: 12px 0; }
+.deal-menu { display: flex; gap: 24px; padding: 10px 0; border-bottom: 1px solid #ddd; font-size: 14px; }
+.deal-menu a[aria-current='page'] { font-weight: 700; }
+.filter-layout { display: grid; grid-template-columns: 260px 1fr; gap: 20px; align-items: start; }
+.filters { display: flex; flex-direction: column; gap: 14px; font-size: 14px; }
+.filters fieldset { display: flex; flex-direction: column; gap: 6px; border: 0; padding: 0; }
+.filters legend { margin-bottom: 6px; font-size: 16px; font-weight: 700; }
+.filters input[type='range'] { width: 100%; }
+.filters details { border-top: 1px solid #ddd; padding-top: 8px; }
+.filters summary { margin-bottom: 6px; font-weight: 700; cursor: pointer; }
+.filters details label { display: flex; align-items: center; gap: 8px; margin: 4px 0; color: #565959; }
+.chip { display: inline-block; margin: 0 6px 6px 0; padding: 4px 10px; border: 2px solid #007185; border-radius: 6px; background: #fff; font-weight: 700; }
+.coupon { color: #b12704; font-size: 14px; }
+@media (max-width: 800px) { .filter-layout { grid-template-columns: 1fr; } }
+
+/* Grocery page */
+.cat-tree { display: flex; flex-direction: column; gap: 6px; }
+.cat-tree h2 { font-size: 16px; }
+.cat-tree a[aria-current='page'] { font-weight: 700; color: #c7511f; }
+.cat-tree a:not(:nth-child(2)) { padding-left: 14px; }
+.cat-tree a:hover { text-decoration: underline; }
+.grocery-main { min-width: 0; }
+.grocery-main h1 { margin: 0 0 14px; font-size: 26px; }
+.gtiles { display: flex; flex-wrap: wrap; gap: 16px 20px; margin-bottom: 18px; }
+.gtiles a { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 120px; font-size: 15px; text-align: center; }
+.gtiles a img { width: 104px; height: 104px; padding: 8px; border-radius: 50%; background: #faf3c0; object-fit: contain; }
+.gtiles.offers a span:first-child { display: grid; place-items: center; width: 84px; height: 84px; border: 1px solid #ddd; border-radius: 8px; background: #f7f7f7; font-size: 38px; }
+.gtiles a:hover span:last-child { color: #c7511f; }
+.gbanner { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; padding: 24px 32px; background: linear-gradient(120deg, #0f2b4c, #1f5b4a); color: #fff; overflow: hidden; }
+.gbanner h2 { font-size: 34px; line-height: 1.1; }
+.gbanner p { margin-top: 8px; font-size: 16px; }
+.gbanner div:last-child { display: flex; gap: 10px; }
+.gbanner img { width: 120px; height: 120px; padding: 8px; border-radius: 50%; background: #fff; object-fit: contain; }
+.shop-head { margin: 8px 0 14px; font-size: 28px; text-align: center; }
+.grocery-main section { margin-bottom: 20px; }
+.grocery-main section > h2, .grocery-main section > h3 { margin-bottom: 10px; }
+.grocery-main section h3 .link { margin-left: 10px; font-size: 14px; font-weight: 400; }
+@media (max-width: 800px) { .gbanner > div:last-child { display: none; } }

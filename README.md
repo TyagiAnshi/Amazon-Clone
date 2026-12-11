@@ -5,7 +5,7 @@ An Amazon.in-style online store built as a learning project. React frontend, Exp
 > Not affiliated with Amazon. No real payments are taken; checkout only records the chosen method.
 
 ## Features
-- Browse and search 65 products (phones, laptops, tablets, accessories, groceries and more), with a Grocery section with category tabs and a cart sidebar; product pages with a buy box and "frequently bought together"
+- Browse and search 65 products (phones, laptops, tablets, accessories, groceries and more), with a Grocery page with an 18-category tree and filters, a cart sidebar, a Coupons page with working filters (sample coupons are applied at checkout until 31 Jan 2027, once per product per shopper), an Amazon Pay hub page (display only) and a Customer Service page with your orders and searchable help topics; product pages with a buy box and "frequently bought together"
 - Register, sign in and sign out (password hashed with argon2, session in an httpOnly cookie)
 - Cart, wish list and "Buy now" stored on the server per user
 - Checkout that creates an order; the server prices it from its own data and reduces stock atomically

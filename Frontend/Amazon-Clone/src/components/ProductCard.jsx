@@ -7,7 +7,7 @@ import { maxQty } from '../utils/pricing'
 import Img from './Img'
 import Stars from './Stars'
 
-export default function ProductCard({ id, title, price, rating, image, stock, children }) {
+export default function ProductCard({ id, title, price, rating, image, stock, perk, children }) {
   const { state, actions } = useStore()
   const guard = useRequireSignIn()
   const [added, setAdded] = useState(false)
@@ -25,6 +25,7 @@ export default function ProductCard({ id, title, price, rating, image, stock, ch
       <Link to={to}><Img src={image} alt={title} /></Link>
       <h3><Link to={to}>{title}</Link></h3>
       <Stars rating={rating} />
+      {perk}
       <b>{formatPrice(price)}</b>
       <button className="btn" disabled={full} onClick={guard(async () => { if (await actions.add([{ productId: id, qty: 1 }])) setAdded(true) })}>
         {!stock ? 'Unavailable' : added ? '✓ Added' : full ? 'Maximum in cart' : 'Add to basket'}

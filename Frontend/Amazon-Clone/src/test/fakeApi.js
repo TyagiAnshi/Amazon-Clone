@@ -1,4 +1,6 @@
 import { vi } from 'vitest'
+import { couponPercent, couponPrice } from '../data/coupons'
+import { usedCoupons } from '../store/selectors'
 import { getProduct } from '../data/products'
 import { maxQty } from '../utils/pricing'
 
@@ -90,12 +92,13 @@ export function installFakeApi({ user = null, cart = [], wishlist = [], orders =
     if (method === 'GET' && path === '/orders') return ok({ orders: world.orders[email] })
     if (method === 'POST' && path === '/orders') {
       if (!lines.length) return err(400, 'CART_EMPTY', 'Your cart is empty.')
+      const used = usedCoupons({ orders: world.orders[email] }) // same rule as the server: one use per product
       const order = {
         id: `OD${String(world.orders[email].length + 1).padStart(12, '0')}`,
         date: '2026-12-10T10:00:00.000Z',
         payment: body.payment,
         address: body.address,
-        items: lines.map((l) => ({ id: l.productId, title: getProduct(l.productId).title, qty: l.qty, price: getProduct(l.productId).price })),
+        items: lines.map((l) => ({ id: l.productId, title: getProduct(l.productId).title, qty: l.qty, price: couponPrice(getProduct(l.productId), used), couponPercent: couponPercent(getProduct(l.productId), used) })),
       }
       world.orders[email] = [order, ...world.orders[email]]
       world.carts[email] = []

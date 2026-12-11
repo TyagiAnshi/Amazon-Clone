@@ -6,7 +6,7 @@ import { HttpError } from '../middleware/errors.js'
 import Order from '../models/Order.js'
 import Product from '../models/Product.js'
 import User from '../models/User.js'
-import { PAYMENTS, maxQty } from '../rules.js'
+import { PAYMENTS, couponFor, maxQty, paidPrice } from '../rules.js'
 
 const text = (min, max, message) => z.string().trim().min(min, message).max(max)
 const orderBody = z.strictObject({
@@ -24,7 +24,7 @@ const orderBody = z.strictObject({
 // Not a secret: access is checked by owner, not by knowing the id
 const newOrderId = () => `OD${randomBytes(6).toString('hex').toUpperCase()}`
 
-const publicOrder = (o) => ({ id: o.orderId, date: o.createdAt.toISOString(), items: o.items.map((i) => ({ id: i.productId, title: i.title, qty: i.qty, price: i.price })), payment: o.payment, address: o.address })
+const publicOrder = (o) => ({ id: o.orderId, date: o.createdAt.toISOString(), items: o.items.map((i) => ({ id: i.productId, title: i.title, qty: i.qty, price: i.price, couponPercent: i.couponPercent ?? 0 })), payment: o.payment, address: o.address })
 
 // Takes `qty` units off the stock only if enough are left. Standalone MongoDB has no transactions, so a failure
 // part-way through puts back what was already taken (see placeOrder).
@@ -35,6 +35,12 @@ const takeStock = async (taken, { productId, qty }) => {
   return true
 }
 const giveBack = (taken) => Promise.all(taken.map(({ productId, qty }) => Product.updateOne({ id: productId }, { $inc: { stock: qty } })))
+
+// Products in `ids` this shopper already got a coupon for, read from their past orders
+const couponsUsed = async (userId, ids) => {
+  const orders = await Order.find({ user: userId, items: { $elemMatch: { productId: { $in: ids }, couponPercent: { $gt: 0 } } } }, 'items').lean()
+  return new Set(orders.flatMap((o) => o.items.filter((i) => i.couponPercent > 0).map((i) => i.productId)))
+}
 
 const restoreCart = (userId, lines) => editCart(userId, (cart) => mergeLines(cart, lines))
 
@@ -50,8 +56,9 @@ export default function orderRoutes() {
 
     const taken = []
     try {
-      const products = await productsById(claimed.cart.map((l) => l.productId))
-      // Prices and titles come from the database, never from the client
+      const ids = claimed.cart.map((l) => l.productId)
+      const [products, used] = await Promise.all([productsById(ids), couponsUsed(req.userId, ids)])
+      // Prices, coupons and titles come from the server, never from the client
       const items = claimed.cart.map(({ productId, qty }) => ({ productId, qty, product: products.get(productId) }))
       if (items.some((i) => !i.product || i.qty > maxQty(i.product))) throw new HttpError(409, 'OUT_OF_STOCK', 'An item in your cart is no longer available in that quantity.')
       for (const item of items) {
@@ -62,7 +69,10 @@ export default function orderRoutes() {
         user: req.userId,
         payment,
         address,
-        items: items.map(({ product, qty }) => ({ productId: product.id, title: product.title, qty, price: product.price })),
+        items: items.map(({ product, qty }) => {
+          const off = couponFor(product, used)
+          return { productId: product.id, title: product.title, qty, price: paidPrice(product, off), couponPercent: off }
+        }),
       })
       res.status(201).json({ order: publicOrder(order) })
     } catch (err) {

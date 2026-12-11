@@ -4,6 +4,162 @@ Newest first. One entry per task.
 
 ---
 
+## [2026-12-12] TASK-015 — Coupon rule in one place, with an end date and one use per shopper
+
+### Summary
+Closes the two risks from TASK-014. Frontend 56 tests pass; backend 41 of 43 (the 2 failures are old product-count tests fixed on the `backend` branch); lint and build clean.
+
+### What was done
+- `data/products.js`: `coupon` and `couponEnds` per product. `models/Product.js`: the two fields. Seed copies them (no seed change needed).
+- `rules.js`: `couponFor(product, used)` and `paidPrice(product, percent)`. `routes/orders.js`: `couponsUsed` from past orders.
+- Frontend: `data/coupons.js`, `store/selectors.js` (`usedCoupons`, lines carry `off` and `pay`), `CartLine`, `Checkout`, `Product`, `Coupons`, `test/fakeApi.js`, `test/setup.js` (fixed clock), `vite.config.js`.
+- Tests: ended coupon, second order, other shopper, cart and product page after use, catalogue fields. DEC-044.
+
+### How it was done
+```mermaid
+flowchart LR
+  C[(products.js coupon + couponEnds)] -->|npm run seed| DB[(MongoDB products)]
+  C --> Shop[Shop prices]
+  O[(Past orders: couponPercent > 0)] --> U[used set]
+  DB --> S[POST /api/orders couponFor]
+  U --> S
+  O --> Shop
+  S -->|price paid + couponPercent| O
+```
+
+### Risks
+- Re-seed Atlas, or the server gives no coupons.
+- Narrow race for two simultaneous orders; the shop sees only 50 orders.
+- The end date is an assumption.
+
+---
+
+## [2026-12-12] TASK-014 — Coupons applied at checkout
+
+### Summary
+Coupon prices are now charged by the server and shown in the cart, checkout and orders. Frontend 53 tests pass; backend order tests pass (2 old hard-coded product-count tests fail on this branch only, see Risks); lint and build clean.
+
+### What was done
+- Backend: `rules.js` (`couponPercent`, `paidPrice`), `routes/orders.js`, `models/Order.js`, and tests in `features.test.js`.
+- Frontend: `data/coupons.js`, `store/selectors.js`, `CartLine.jsx`, `Checkout.jsx`, `Product.jsx`, `OrderDetail.jsx`, `test/fakeApi.js`, `app.test.jsx`.
+- DEC-043; README and ARCHITECTURE notes updated.
+
+### How it was done
+```mermaid
+sequenceDiagram
+  participant U as Shopper
+  participant F as Frontend
+  participant S as POST /api/orders
+  participant DB as MongoDB
+  U->>F: Cart shows couponPrice (same rule)
+  U->>S: payment + address only
+  S->>DB: take cart, load products
+  S->>S: price = paidPrice(product)
+  S->>DB: Order items: price paid + couponPercent
+  S-->>F: order (price paid)
+```
+
+### Risks
+- Two copies of the rule; tests pin both.
+- The two failing backend product-count tests on the `frontend` branch exist because the `backend` branch holds their fix; merge it first.
+- Commit the `Backend/` changes on `backend` and the rest on `frontend`.
+
+---
+
+## [2026-12-12] TASK-013 — Grocery page redesign
+
+### Summary
+Grocery is now its own page `/grocery` with a category tree, round tiles, a banner and working filters. Frontend 52 tests pass; lint and build clean. Backend test fix and Atlas re-seed still to do (see Risks).
+
+### What was done
+- `pages/Grocery.jsx`, `data/grocery.js`, `components/RadioGroup.jsx`, `components/DisabledFilters.jsx`; `Coupons.jsx` now reuses the last two.
+- `utils/productFilter.js`: `subcategory` and `coupon` filters.
+- `data/products.js`: 27 grocery `subcategory` values re-mapped to 18 category slugs.
+- `Collection.jsx` redirects sections that have `to`; `SubTabs.jsx` and the tab data were removed; `router.jsx`, `navigation.js`, `App.css`.
+- Tests: Grocery page (tree, filter, unknown category), `/c/grocery` and `/c/coupons` redirects.
+- DEC-042; ARCHITECTURE and README updated.
+
+### How it was done
+```mermaid
+flowchart LR
+  N[Nav: Grocery] --> G[/grocery]
+  O[/c/grocery] -->|redirect| G
+  D[(products.js: 27 groceries)] --> F[filterProducts]
+  S[Sidebar: category, reviews, price, discount, coupons] -->|state and ?type=| F
+  F -->|filters on| R[Results grid]
+  F -->|no filter| H[Rows per category]
+  X[Disabled groups] -.->|not connected| S
+```
+
+### Risks
+- Production needs `npm run seed` against Atlas (subcategory values changed).
+- The backend test on the `backend` branch still expects the old subcategory split.
+- Disabled filter groups are for looks only.
+
+---
+
+## [2026-12-12] TASK-012 — Coupons page with filter sidebar
+
+### Summary
+New `/coupons` page with a left filter sidebar. Frontend 51 tests pass (6 new); lint and build clean; checked in a real browser. No backend change.
+
+### What was done
+- `pages/Coupons.jsx`, `data/coupons.js`, `data/couponFilters.js`, `utils/productFilter.js`.
+- `components/ProductCard.jsx`: optional `perk` slot above the price (used for the coupon line).
+- `pages/Product.jsx`: a line saying coupons are not applied at checkout.
+- `router.jsx`, `data/navigation.js` (Coupons links to `/coupons`), `App.css`.
+- Tests: the filter function, the coupon rule, the page (count, filters, clear, disabled groups, nav link) and the product-page note.
+- DEC-041; README and ARCHITECTURE updated.
+
+### How it was done
+```mermaid
+flowchart LR
+  N[Nav: Coupons] --> P[Coupons page]
+  D[(products.js)] -->|couponPercent id%4 > 0| C[couponProducts]
+  C --> F[filterProducts]
+  S[Sidebar: department, reviews, price, discount] -->|state| F
+  F --> G[Grid: You pay X with N% coupon]
+  X[Checkout] -.->|ignores coupons| G
+```
+
+### Risks
+- Coupon prices are not honoured at checkout (labelled on the page and on product pages).
+- The disabled filter groups are for looks only.
+- Sample coupon rule is an assumption (DEC-041).
+
+---
+
+## [2026-12-12] TASK-011 — Amazon Pay hub and Customer Service page
+
+### Summary
+Two new pages linked from the nav bar. Frontend 45 tests pass (4 new); lint and build clean; both pages checked in a real browser. No backend change.
+
+### What was done
+- **Amazon Pay:** `pages/AmazonPay.jsx`, `data/amazonPay.js`. Display only (DEC-040).
+- **Customer Service:** `pages/CustomerService.jsx`, `data/help.js`. Uses the loaded orders; help topics expand in place and filter by the search box.
+- `router.jsx` (two routes; Customer Service sits under `WaitForSession` so the greeting is right on first paint), `data/navigation.js` (`to` on two sections), `components/Navbar.jsx`, `App.css`.
+- Tests: nav links, Amazon Pay notice, Customer Service orders with Load more and topic search, and the signed-out view.
+- DEC-040; README and ARCHITECTURE updated.
+
+### How it was done
+```mermaid
+flowchart TD
+  N[Nav bar] -->|Amazon Pay| P[AmazonPay: tiles]
+  P -->|click| M[status: not available in the demo]
+  N -->|Customer Service| C[CustomerService]
+  S[(store: user, orders)] --> C
+  C --> L[latest order card]
+  C --> T[Orders tab: 4 tiles + Load more]
+  C --> H[help topics] -->|search box| F[filtered list]
+```
+
+### Risks
+- Everything on Amazon Pay is a placeholder by design.
+- The reference's "Refund complete" status has no data behind it, so it is not shown.
+- Frontend-only change: the live site updates when `frontend` is merged to `main`; no re-seed is needed for this task.
+
+---
+
 ## [2026-12-12] TASK-010 — Nav tabs, more devices, cart sidebar on every page
 
 ### Summary

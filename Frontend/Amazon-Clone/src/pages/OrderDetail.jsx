@@ -38,7 +38,7 @@ export default function OrderDetail() {
             <Link to={`/product/${i.id}`}><Img src={getProduct(i.id).image} alt={getProduct(i.id).title} /></Link>
             <div className="cart-line-info">
               <Link className="link" to={`/product/${i.id}`}>{getProduct(i.id).title}</Link>
-              <span>{formatPrice(i.price)} × {i.qty}</span>
+              <span>{formatPrice(i.price)} × {i.qty}{i.couponPercent > 0 && ` (${i.couponPercent}% coupon applied)`}</span>
             </div>
           </div>
         ))}

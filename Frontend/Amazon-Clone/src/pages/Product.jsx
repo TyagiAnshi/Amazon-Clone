@@ -7,9 +7,12 @@ import ProductCard from '../components/ProductCard'
 import Reviews from '../components/Reviews'
 import Row from '../components/Row'
 import Stars from '../components/Stars'
+import { couponLive, couponPercent, couponPrice } from '../data/coupons'
 import { products } from '../data/products'
 import { ratingCount } from '../data/reviews'
 import usePageTitle from '../hooks/usePageTitle'
+import { usedCoupons } from '../store/selectors'
+import { useStore } from '../store/useStore'
 import { formatPrice } from '../utils/formatPrice'
 import { discountPercent } from '../utils/pricing'
 
@@ -21,6 +24,7 @@ export default function Product() {
   // compare as strings so "1abc", "01" or "1.0" never match product 1
   const product = products.find((p) => String(p.id) === id)
   usePageTitle(product?.title)
+  const used = usedCoupons(useStore().state)
 
   if (!product) return <Notice title="Product not found" message="We couldn’t find the product you’re looking for." cta="Continue shopping" />
 
@@ -52,6 +56,9 @@ export default function Product() {
           <p className="deal"><span className="off">-{off}%</span> <span className="price">{formatPrice(price)}</span></p>
           <p className="muted">M.R.P.: <s>{formatPrice(mrp)}</s></p>
           <p>Inclusive of all taxes</p>
+          {couponLive(product) && (couponPercent(product, used) > 0
+            ? <p className="muted">Coupon: {couponPercent(product, used)}% off is applied at checkout. You pay {formatPrice(couponPrice(product, used))}. One use per shopper.</p>
+            : <p className="muted">You have already used this product’s coupon.</p>)}
           <hr />
           <h3>Offers</h3>
           <div className="offers">
