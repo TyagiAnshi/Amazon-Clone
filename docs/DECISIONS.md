@@ -25,7 +25,7 @@ Sign-in uses a `sameSite=lax` cookie and the client calls the relative path `/ap
 1. **Same origin through a host rewrite** (Vercel `rewrites` or a Netlify `_redirects` 200 rule) that forwards `/api/*` to the API. No change to the cookie or the client. The steps are in the root `README.md` ("Deploying").
 2. **`TRUST_PROXY`** (integer 0 to 5, default 0) in `Backend/src/config.js`, applied with `app.set('trust proxy', ...)` in `Backend/src/app.js`. A number, never `true`, because `true` lets a client fake its IP through `X-Forwarded-For`. For Vercel rewrite to Render, **start at 1** (fail-safe: cannot be spoofed, worst case users share one limit) and raise to 2 only if the live check shows the limit is shared. The hop count cannot be known from the docs (Vercel overwrites `X-Forwarded-For`, Render appends to it; behaviour for rewrites to an external origin is not documented), so it is decided by a test on the live site (root README, check 5).
 4. A blank `PORT=` or `TRUST_PROXY=` in `.env` (as copied from `.env.example`) now counts as unset, so the defaults apply instead of failing start-up.
-3. No `vercel.json` is committed, because its `destination` needs the real API URL, which does not exist yet.
+3. `Frontend/Amazon-Clone/vercel.json` holds the rewrite to the deployed API (`https://amazon-clone-uo0j.onrender.com`, added 2026-12-12 after the Render deploy) and the fallback to `index.html` for react-router deep links. If the API URL changes, edit this file.
 
 ### Alternatives considered
 - Express also serves the built frontend (one service; changes `app.js` and the build).
