@@ -13,6 +13,27 @@ Newest first. Never delete a record. Mark old ones `Superseded by DEC-###` inste
 
 ---
 
+## DEC-045 — Env files: backend loads `.env` with Node's flag; frontend gets an optional proxy variable
+- **Date:** 2026-12-12
+- **Status:** Accepted (owner chose a local `.env` and a frontend `.env.example`)
+- **Related task:** TASK-016
+
+### Decision
+- **Backend loads `.env`.** Nothing loaded it before, so a `.env` was silently ignored. `npm run dev` and `npm run seed` now use `node --env-file-if-exists=.env` (built into Node, no new dependency). `npm start` is unchanged: Render and other hosts set real environment variables. A value already set in the shell wins over the file, so `MONGODB_URI='<Atlas>' npm run seed` still targets Atlas.
+- **Local `Backend/.env`** holds development values only: local MongoDB, a freshly generated `JWT_SECRET`, `CLIENT_ORIGIN=http://localhost:5173`, `PORT=4000`, `TRUST_PROXY=0`. It is git-ignored. No Atlas password or production secret goes in it.
+- **Frontend `.env.example`** documents one optional variable, `VITE_API_PROXY` (default `http://localhost:4000`), read in `vite.config.js` to choose where the dev server forwards `/api`. The browser bundle never reads it.
+- `Backend/.env.example` now says port 5173 (it said 5174).
+
+### Alternatives considered
+- The `dotenv` package (a new dependency, not needed on Node 22+).
+- No frontend variable (nothing to configure).
+
+### Consequences
+- A `.env` with `MONGODB_URI` pointing at local MongoDB makes `npm run seed` seed the local database unless the variable is set in the shell.
+- `--env-file-if-exists` needs Node 22.9 or newer for local runs (Node 26 locally).
+
+---
+
 ## DEC-044 — Coupons: one source in the catalogue, an end date and one use per shopper
 - **Date:** 2026-12-12
 - **Status:** Accepted (owner chose once per shopper per product, one shared end date)

@@ -4,6 +4,32 @@ Newest first. One entry per task.
 
 ---
 
+## [2026-12-12] TASK-016 — Env files for backend and frontend
+
+### Summary
+Backend now actually reads `.env` in development; a local `Backend/.env` exists; frontend has an optional `.env.example`. Backend 44 tests, frontend 56 tests pass; lint and build clean.
+
+### What was done
+- `Backend/package.json`: `dev` and `seed` use `--env-file-if-exists=.env`.
+- `Backend/.env` (git-ignored, local values only), `Backend/.env.example` (port fix, note).
+- `Frontend/Amazon-Clone/vite.config.js` (`VITE_API_PROXY`) and `.env.example`.
+- DEC-045; README notes.
+
+### How it was done
+```mermaid
+flowchart LR
+  E[Backend/.env] -->|node --env-file-if-exists| D[npm run dev / seed]
+  S[Shell variables] -->|win over the file| D
+  H[Render env vars] --> P[npm start]
+  V[Frontend .env VITE_API_PROXY] --> X[vite.config.js proxy for /api]
+```
+
+### Risks
+- `.env` must never be committed (git-ignored; checked).
+- A local `MONGODB_URI` in `.env` means `npm run seed` seeds local unless you set the variable in the shell.
+
+---
+
 ## [2026-12-12] TASK-015 — Coupon rule in one place, with an end date and one use per shopper
 
 ### Summary
