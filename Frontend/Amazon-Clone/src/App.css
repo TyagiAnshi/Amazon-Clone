@@ -331,3 +331,20 @@ button.nav-item { background: none; border: 0; color: inherit; font: inherit; te
 .address-cards li { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid #ccc; border-radius: 8px; }
 .address-cards li div { display: flex; gap: 14px; margin-top: auto; }
 @media (max-width: 900px) { .account-page { grid-template-columns: 1fr; } .account-menu .menu { width: 90vw; right: -60px; flex-direction: column; } }
+
+/* "All" drawer and closable cart panel */
+.all-menu { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 0; }
+.drawer-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .7); }
+.drawer { position: absolute; top: 0; bottom: 0; left: 0; width: min(365px, 88vw); overflow-y: auto; background: #fff; color: #111; animation: drawer-in .2s ease-out; }
+@keyframes drawer-in { from { transform: translateX(-100%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .drawer { animation: none; } }
+.drawer header { position: sticky; top: 0; z-index: 1; padding: 16px 36px; background: #232f3e; font-size: 19px; font-weight: 700; }
+.drawer header a { color: #fff; }
+.drawer-close { position: fixed; top: 14px; left: min(375px, 90vw); z-index: 61; width: 40px; height: 40px; border: 2px solid #fff; border-radius: 6px; background: transparent; color: #fff; font-size: 22px; cursor: pointer; }
+.drawer nav section { display: flex; flex-direction: column; padding: 8px 0; border-bottom: 1px solid #ddd; }
+.drawer h2 { padding: 12px 36px 6px; font-size: 18px; }
+.drawer nav a, .drawer nav .plain { display: block; padding: 12px 36px; background: none; border: 0; font: inherit; font-size: 15px; text-align: left; color: inherit; cursor: pointer; }
+.drawer nav a:hover, .drawer nav .plain:hover { background: #eaeded; }
+.cart-close { align-self: flex-end; width: 26px; height: 26px; border: 0; border-radius: 50%; background: #eee; cursor: pointer; }
+.cart-tab { position: fixed; top: 40%; right: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 8px; border: 1px solid #ddd; border-right: 0; border-radius: 8px 0 0 8px; background: #fff; box-shadow: -2px 2px 6px rgba(0, 0, 0, .2); cursor: pointer; }
+@media (max-width: 1100px) { .cart-tab { display: none; } }

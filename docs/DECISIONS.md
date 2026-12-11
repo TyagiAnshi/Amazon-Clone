@@ -13,6 +13,27 @@ Newest first. Never delete a record. Mark old ones `Superseded by DEC-###` inste
 
 ---
 
+## DEC-047 — "All" side menu and a closable cart panel
+- **Date:** 2026-12-12
+- **Status:** Assumed (not confirmed): the owner gave screenshots and no options; Claude applied the earlier choice to list only entries that work (DEC-046)
+- **Related task:** TASK-018
+
+### Decision
+- **"All" opens a drawer** (`components/SideDrawer.jsx`, entries in `data/drawer.js`) over a dark backdrop, with the shopper's name on top. It closes on a link, the X, the backdrop or Escape. Before, "All" was a link to the search page.
+- **Sections:** Trending (Bestsellers, Today's Deals), Shop by Category (the product categories from the catalogue, five shown and "See all" for the rest, each opening a search for that category), Programs & Features (Amazon Pay, Coupons, Grocery & Gourmet Foods), Help & Settings (Customer Service, Your Account or Sign in, Sign Out).
+- **Left out because nothing exists behind them:** New Releases, Digital Content and Devices (Echo, Fire TV, Kindle, Audible, Prime Video, Music), Amazon Launchpad, Business, Handloom, Gift Cards & Recharges, and the sub-menus.
+- **Cart panel can be closed** (`components/CartSidebar.jsx`): an X hides it and a small cart tab with the item count brings it back. The choice is kept while browsing (the component stays mounted) and resets on reload; nothing is written to browser storage.
+
+### Alternatives considered
+- Showing every entry with the missing ones disabled.
+- Remembering the closed cart in browser storage.
+
+### Consequences
+- The drawer shows fewer entries than the screenshots; adding one later means adding a page first.
+- Two small screens (under 1100 px) never show the cart panel or its tab, as before.
+
+---
+
 ## DEC-046 — Saved delivery addresses, account menu, location window and account page
 - **Date:** 2026-12-12
 - **Status:** Accepted (owner chose: menu plus redesigned account page, addresses saved on the server, only entries that work)

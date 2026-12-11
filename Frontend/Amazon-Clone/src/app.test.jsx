@@ -619,3 +619,54 @@ describe('account menu, account page and addresses', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
   })
 })
+
+describe('All menu and closable cart panel', () => {
+  it('opens the All menu with the shopper\'s name, expands categories, and closes on a link, Escape and the X', async () => {
+    const router = renderAt('/', { signedIn: true })
+    fireEvent.click(await screen.findByRole('button', { name: /All/ }))
+    const drawer = screen.getByRole('dialog', { name: 'Browse menu' })
+    expect(within(drawer).getByText(/Hello, Asha/)).toBeTruthy()
+    for (const heading of ['Trending', 'Shop by Category', 'Programs & Features', 'Help & Settings']) expect(within(drawer).getByRole('heading', { name: heading })).toBeTruthy()
+    const shown = () => within(within(drawer).getByRole('region', { name: 'Shop by Category' })).getAllByRole('link').length
+    expect(shown()).toBe(5)
+    fireEvent.click(within(drawer).getByRole('button', { name: 'See all ▾' }))
+    expect(shown()).toBeGreaterThan(5)
+
+    fireEvent.click(within(drawer).getByRole('link', { name: 'Coupons' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/coupons'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /All/ }))
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /All/ }))
+    click('Close menu')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('offers sign in to a visitor and sign out to a shopper from the All menu', async () => {
+    renderAt('/')
+    fireEvent.click(await screen.findByRole('button', { name: /All/ }))
+    expect(within(screen.getByRole('dialog')).getAllByRole('link', { name: /sign in/i }).length).toBeGreaterThan(0)
+    expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Sign Out' })).toBeNull()
+    cleanup()
+
+    renderAt('/', { signedIn: true })
+    fireEvent.click(await screen.findByRole('button', { name: /All/ }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sign Out' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(await screen.findByText('Hello, sign in')).toBeTruthy()
+  })
+
+  it('closes the cart panel, shows a small cart tab, keeps it closed on other pages, and reopens it', async () => {
+    renderAt('/', { signedIn: true, cart: [{ productId: 15, qty: 1 }] })
+    expect(await screen.findByRole('complementary', { name: 'Your cart' })).toBeTruthy()
+    click('Close cart panel')
+    expect(screen.queryByRole('complementary', { name: 'Your cart' })).toBeNull()
+    fireEvent.click(screen.getAllByRole('link', { name: 'Today’s Deals' })[0])
+    await screen.findByRole('heading', { name: 'Today’s Deals' })
+    expect(screen.queryByRole('complementary', { name: 'Your cart' })).toBeNull()
+    click('Show cart, 1 items')
+    expect(screen.getByRole('complementary', { name: 'Your cart' })).toBeTruthy()
+  })
+})
