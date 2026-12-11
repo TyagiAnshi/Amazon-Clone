@@ -49,7 +49,8 @@ Source root: `Frontend/Amazon-Clone/src/`
 | `/cart` | `Cart` | Lines, quantity, remove, subtotal, checkout link |
 | `/wishlist` | `Wishlist` | Saved products |
 | `/login`, `/register` | `Login`, `Register` | Call the API; the server hashes passwords (DEC-028) |
-| `/account` | `Account` | Profile and sign-out. Redirects itself when signed out. |
+| `/account` | `Account` | Hello page: quick links, order cards, shopping list, default address, sign-out. Redirects itself when signed out (DEC-046) |
+| `/addresses` | `Addresses` | Saved delivery addresses: add, set default, remove (behind `RequireAuth`, DEC-046) |
 | `/checkout`, `/orders`, `/orders/:id` | `Checkout`, `Orders`, `OrderDetail` | Behind `RequireAuth` (DEC-023). Only the owner opens an order. |
 | anything else | `Notice` | "Page not found" |
 
@@ -95,6 +96,7 @@ Source root: `Frontend/Amazon-Clone/src/`
 | `src/routes/products.js` | `GET /api/products?q=&category=`, `GET /api/products/:id` |
 | `src/routes/cart.js` | `GET /api/cart`, `POST /api/cart/items` (add one or many), `PUT` and `DELETE /api/cart/items/:productId` |
 | `src/routes/wishlist.js` | `GET /api/wishlist`, `PUT` and `DELETE /api/wishlist/:productId` |
+| `src/routes/addresses.js` | `GET`, `POST /api/addresses`, `PUT /api/addresses/:id/default`, `DELETE /api/addresses/:id` (saved delivery addresses, at most 10, DEC-046) |
 | `src/routes/orders.js` | `POST /api/orders`, `GET /api/orders`, `GET /api/orders/:id` (owner only) |
 | `src/routes/reviews.js` | `GET` (public) and `PUT` (signed in) `/api/products/:productId/reviews` |
 | `src/cart.js`, `src/rules.js` | Cart rules (caps, merge, concurrent-edit retry), shared limits and validators |

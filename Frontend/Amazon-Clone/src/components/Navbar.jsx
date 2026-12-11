@@ -1,7 +1,10 @@
+import { useCallback, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { sections } from '../data/navigation'
-import { cartCount, currentUser } from '../store/selectors'
+import { cartCount, deliverTo } from '../store/selectors'
 import { useStore } from '../store/useStore'
+import AccountMenu from './AccountMenu'
+import LocationModal from './LocationModal'
 
 function NavItem({ top, bottom, to }) {
   const Tag = to ? Link : 'div'
@@ -17,7 +20,9 @@ export default function Navbar() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const { state } = useStore()
-  const user = currentUser(state)
+  const [locating, setLocating] = useState(false)
+  const where = deliverTo(state)
+  const closeLocating = useCallback(() => setLocating(false), []) // stable, so the window keeps its focus while the store updates
   const q = params.get('q') ?? ''
 
   const onSearch = (e) => {
@@ -30,16 +35,20 @@ export default function Navbar() {
     <header>
       <div className="navbar">
         <Link to="/" className="logo">amazon<small>.in</small></Link>
-        <NavItem top="Deliver to" bottom="📍 India" />
+        <button className="nav-item deliver" onClick={() => setLocating(true)}>
+          <small>Deliver to{where?.fullName ? ` ${where.fullName.split(' ')[0]}` : ''}</small>
+          <b>📍 {where ? [where.city, where.pincode].filter(Boolean).join(' ') : 'India'}</b>
+        </button>
         <form className="search" role="search" onSubmit={onSearch}>
           <select aria-label="Search category"><option>All</option></select>
           <input key={q} name="q" defaultValue={q} maxLength={100} placeholder="Search Amazon.in" aria-label="Search Amazon.in" />
           <button aria-label="Search">🔍</button>
         </form>
-        <NavItem top={user ? `Hello, ${user.name.split(' ')[0]}` : 'Hello, sign in'} bottom="Account & Lists ▾" to={user ? '/account' : '/login'} />
+        <AccountMenu />
         <NavItem top="Returns" bottom="& Orders" to="/orders" />
         <Link to="/cart" className="cart" aria-label={`Cart, ${cartCount(state)} ${cartCount(state) === 1 ? 'item' : 'items'}`}>🛒 <b>Cart</b> <span>{cartCount(state)}</span></Link>
       </div>
+      {locating && <LocationModal onClose={closeLocating} />}
       <nav className="subnav">
         <Link to="/search"><b>☰ All</b></Link>
         {sections.map((s) => <Link key={s.slug} to={s.to ?? `/c/${s.slug}`}>{s.label}</Link>)}

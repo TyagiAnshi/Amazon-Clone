@@ -37,7 +37,9 @@ The browser only ever talks to the dev server, which forwards `/api` to the back
 | `/amazon-pay` | Amazon Pay hub (display only) | no |
 | `/customer-service` | Your orders, help topics and search | signed-out view is limited |
 | `/cart`, `/wishlist` | Cart and wish list | page opens (empty when signed out); *adding* items sends you to `/login` and back |
-| `/login`, `/register`, `/account` | Account pages | no |
+| `/login`, `/register` | Sign in and create account | no |
+| `/account` | Hello page: orders, shopping list, default address | redirects to sign-in |
+| `/addresses` | Saved delivery addresses | yes |
 | `/checkout` | Checkout | yes |
 | `/orders`, `/orders/:id` | Order history and detail | yes |
 

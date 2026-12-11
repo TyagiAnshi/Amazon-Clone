@@ -38,7 +38,7 @@ beforeEach(async () => {
 })
 
 describe('every protected route denies signed-out requests', () => {
-  it.each([['get', '/api/cart'], ['post', '/api/cart/items'], ['put', '/api/cart/items/1'], ['delete', '/api/cart/items/1'], ['get', '/api/wishlist'], ['put', '/api/wishlist/1'], ['delete', '/api/wishlist/1'], ['post', '/api/orders'], ['get', '/api/orders'], ['get', '/api/orders/ODABCDEF012345'], ['put', '/api/products/1/reviews']])('%s %s', async (method, url) => {
+  it.each([['get', '/api/cart'], ['post', '/api/cart/items'], ['put', '/api/cart/items/1'], ['delete', '/api/cart/items/1'], ['get', '/api/wishlist'], ['put', '/api/wishlist/1'], ['delete', '/api/wishlist/1'], ['post', '/api/orders'], ['get', '/api/orders'], ['get', '/api/orders/ODABCDEF012345'], ['put', '/api/products/1/reviews'], ['get', '/api/addresses'], ['post', '/api/addresses'], ['put', '/api/addresses/aaaaaaaaaaaaaaaaaaaaaaaa/default'], ['delete', '/api/addresses/aaaaaaaaaaaaaaaaaaaaaaaa']])('%s %s', async (method, url) => {
     const res = await request(app)[method](url).send({})
     expect(res.status).toBe(401)
     expect(res.body.error.code).toBe('UNAUTHENTICATED')
@@ -229,5 +229,56 @@ describe('reviews', () => {
     expect((await a.put('/api/products/999/reviews').send(review)).status).toBe(404)
     expect((await request(app).get('/api/products/abc/reviews')).status).toBe(400)
     expect(await Review.countDocuments()).toBe(0)
+  })
+})
+
+describe('saved addresses', () => {
+  const home = { ...address, line1: '12 MG Road' }
+  const work = { ...address, fullName: 'Asha Work', line1: '5 Sector 62', city: 'Noida', state: 'Uttar Pradesh', pincode: '201309' }
+
+  it('starts empty, makes the first address the default, and lets the shopper choose another', async () => {
+    const a = await signedIn()
+    expect((await a.get('/api/addresses')).body).toEqual({ addresses: [] })
+    const first = (await a.post('/api/addresses').send(home)).body.addresses
+    expect(first).toHaveLength(1)
+    expect(first[0]).toMatchObject({ ...home, isDefault: true })
+    const both = (await a.post('/api/addresses').send(work)).body.addresses
+    expect(both.map((x) => x.isDefault)).toEqual([true, false])
+    const chosen = (await a.put(`/api/addresses/${both[1].id}/default`)).body.addresses
+    expect(chosen.map((x) => x.isDefault)).toEqual([false, true])
+    expect((await a.get('/api/addresses')).body.addresses[1].isDefault).toBe(true)
+  })
+
+  it('falls back to the first address when the default is deleted, and deleting twice is harmless', async () => {
+    const a = await signedIn()
+    await a.post('/api/addresses').send(home)
+    const list = (await a.post('/api/addresses').send(work)).body.addresses
+    await a.put(`/api/addresses/${list[1].id}/default`)
+    const after = (await a.delete(`/api/addresses/${list[1].id}`)).body.addresses
+    expect(after.map((x) => [x.line1, x.isDefault])).toEqual([['12 MG Road', true]])
+    expect((await a.delete(`/api/addresses/${list[1].id}`)).status).toBe(200)
+  })
+
+  it('rejects bad input, unknown fields, malformed ids and more than 10 addresses', async () => {
+    const a = await signedIn()
+    for (const bad of [{}, { ...home, pincode: '12' }, { ...home, phone: '123' }, { ...home, extra: 1 }, { ...home, fullName: 'A' }]) {
+      expect((await a.post('/api/addresses').send(bad)).status).toBe(400)
+    }
+    expect((await a.put('/api/addresses/not-an-id/default')).status).toBe(400)
+    expect((await a.put('/api/addresses/aaaaaaaaaaaaaaaaaaaaaaaa/default')).status).toBe(404)
+    for (let i = 0; i < 10; i++) expect((await a.post('/api/addresses').send(home)).status).toBe(201)
+    const full = await a.post('/api/addresses').send(home)
+    expect(full.status).toBe(400)
+    expect(full.body.error.code).toBe('ADDRESS_LIMIT')
+  })
+
+  it('keeps each shopper\'s addresses private', async () => {
+    const a = await signedIn()
+    const mine = (await a.post('/api/addresses').send(home)).body.addresses[0]
+    const b = await signedIn('ben@example.com', 'Ben Rao')
+    expect((await b.get('/api/addresses')).body.addresses).toEqual([])
+    expect((await b.put(`/api/addresses/${mine.id}/default`)).status).toBe(404)
+    await b.delete(`/api/addresses/${mine.id}`)
+    expect((await a.get('/api/addresses')).body.addresses).toHaveLength(1)
   })
 })

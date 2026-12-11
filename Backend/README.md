@@ -24,6 +24,7 @@ Express + MongoDB API. The frontend uses it (in development through the Vite pro
 | `POST /api/cart/items` | cookie | `{items:[{productId, qty}]}` adds (quantities are capped at 10 or the stock) |
 | `PUT /api/cart/items/:productId` | cookie | `{qty}` sets the quantity |
 | `DELETE /api/cart/items/:productId` | cookie | Removes a product |
+| `GET /api/addresses`, `POST /api/addresses`, `PUT /api/addresses/:id/default`, `DELETE /api/addresses/:id` | cookie | Saved delivery addresses (up to 10); each reply is the full list with `isDefault` |
 | `GET /api/wishlist`, `PUT` / `DELETE /api/wishlist/:productId` | cookie | Wish list |
 | `POST /api/orders` | cookie | `{payment, address}`: the server prices the order from its own cart and takes stock. A product's coupon is charged until it ends and once per shopper per product; each item records the price paid and `couponPercent` |
 | `GET /api/orders`, `GET /api/orders/:id` | cookie | The user's own orders |

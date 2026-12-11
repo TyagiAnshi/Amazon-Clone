@@ -9,13 +9,14 @@ import { maxQty } from '../utils/pricing'
 const ok = (body, status = 200) => [status, body]
 const err = (status, code, message, fields) => [status, { error: { code, message, fields } }]
 
-export function installFakeApi({ user = null, cart = [], wishlist = [], orders = [], reviews = [] } = {}) {
-  const world = { users: [], session: null, carts: {}, wishes: {}, orders: {}, reviews, offline: false, failures: [], calls: [] }
+export function installFakeApi({ user = null, cart = [], wishlist = [], orders = [], reviews = [], addresses = [] } = {}) {
+  const world = { users: [], session: null, carts: {}, wishes: {}, orders: {}, saved: {}, chosen: {}, reviews, offline: false, failures: [], calls: [] }
   const add = (u) => {
     world.users.push({ id: `id-${u.email}`, password: 'longenough1', ...u })
     world.carts[u.email] = cart.map((l) => ({ ...l }))
     world.wishes[u.email] = [...wishlist]
     world.orders[u.email] = [...orders]
+    world.saved[u.email] = addresses.map((a, i) => ({ id: `ad${i + 1}`, ...a }))
   }
   if (user) {
     add(user)
@@ -88,6 +89,29 @@ export function installFakeApi({ user = null, cart = [], wishlist = [], orders =
       const id = Number(wish[1])
       world.wishes[email] = method === 'PUT' ? [...new Set([...world.wishes[email], id])] : world.wishes[email].filter((w) => w !== id)
       return ok({ wishlist: world.wishes[email] })
+    }
+    // same contract as the server: the chosen address is the default, else the first
+    const book = () => {
+      const list = world.saved[email]
+      const def = list.find((a) => a.id === world.chosen[email]) ?? list[0]
+      return ok({ addresses: list.map((a) => ({ ...a, isDefault: a === def })) })
+    }
+    if (method === 'GET' && path === '/addresses') return book()
+    if (method === 'POST' && path === '/addresses') {
+      if (world.saved[email].length >= 10) return err(400, 'ADDRESS_LIMIT', 'You can save up to 10 addresses.')
+      world.saved[email].push({ id: `ad${world.saved[email].length + 1}-${world.calls.length}`, ...body })
+      const [, json] = book()
+      return ok(json, 201)
+    }
+    const saved = path.match(/^\/addresses\/([\w-]+)(\/default)?$/)
+    if (saved && method === 'PUT') {
+      if (!world.saved[email].some((a) => a.id === saved[1])) return err(404, 'NOT_FOUND', 'Address not found.')
+      world.chosen[email] = saved[1]
+      return book()
+    }
+    if (saved && method === 'DELETE') {
+      world.saved[email] = world.saved[email].filter((a) => a.id !== saved[1])
+      return book()
     }
     if (method === 'GET' && path === '/orders') return ok({ orders: world.orders[email] })
     if (method === 'POST' && path === '/orders') {
