@@ -1,16 +1,16 @@
 import { useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import Img from '../components/Img'
-import { getProduct } from '../data/products'
 import usePageTitle from '../hooks/usePageTitle'
-import { currentUser, defaultAddress } from '../store/selectors'
+import { currentUser, defaultAddress, findProduct } from '../store/selectors'
 import { useStore } from '../store/useStore'
 
 const quickLinks = [['/customer-service', 'Customer Service'], ['/orders', 'Your Orders'], ['/wishlist', 'Your Wish List'], ['/addresses', 'Your Addresses'], ['/coupons', 'Coupons']]
 
 function OrderCard({ order }) {
+  const { state } = useStore()
   const count = order.items.reduce((n, i) => n + i.qty, 0)
-  const shown = order.items.slice(0, 3).map((i) => getProduct(i.id)).filter(Boolean)
+  const shown = order.items.slice(0, 3).map((i) => findProduct(state, i.id)).filter(Boolean)
   return (
     <Link className="acct-card" to={`/orders/${order.id}`} aria-label={`Order ${order.id}, ${count} ${count === 1 ? 'item' : 'items'}`}>
       <div className="thumbs">
@@ -36,7 +36,7 @@ export default function Account() {
     if (!(await actions.signOut())) setLeaving(false) // still signed in; the banner says why
   }
   const first = user.name.split(' ')[0]
-  const listCover = getProduct(state.wishlist[0])
+  const listCover = findProduct(state, state.wishlist[0])
   const address = defaultAddress(state)
 
   return (

@@ -88,11 +88,12 @@ Auth, products, cart, wish list, orders and reviews are under `/api`. The full e
 - helmet, a CORS allow-list with credentials and a 10 kb body limit are enabled; sign-in and register are rate limited (20 attempts per 15 minutes).
 
 ## Known limits
-- Signed-out users must sign in to use the cart, wish list and reviews (no guest cart).
-- The catalogue is not loaded from the API.
+- Signed-out visitors can fill a cart (kept in the browser as product ids and quantities, DEC-052); checkout, wish list and reviews need an account.
+- The shop loads the catalogue from the API and falls back to the bundled copy when the API cannot be reached (DEC-051). The seed script still reads the bundled file.
 - Sample coupons end on 31 Jan 2027 (`COUPON_ENDS` in `src/data/products.js`) and work once per product per shopper. Two orders placed at the very same moment could both get a coupon (DEC-044).
-- Amazon Pay and the grayed-out filter groups are display only.
+- The Amazon Pay wallet is a demo: top-ups are free and instant (up to ₹10,000 each, ₹50,000 balance) and no real money moves (DEC-054). The other Amazon Pay tiles and the grayed-out filter groups are display only. UPI and card choices are only recorded; only the wallet is charged.
 - Review averages on product pages do not change. "Verified Purchase" is decided by the server from the writer's orders, and the generated sample reviews carry no badge.
+- Promo codes (WELCOME10, FESTIVE15, SAVE5) are entered at checkout: percent off the total after product coupons, capped, with a minimum order, an end date and one use per account (DEC-053). Re-run the seed on Atlas to create them.
 - Orders can be cancelled (stock and coupon come back) but there are no returns, because the demo has no delivered state.
 - MongoDB runs standalone (no transactions), so a server crash in the middle of placing an order could leave stock reduced without an order. This is documented in DEC-035.
 

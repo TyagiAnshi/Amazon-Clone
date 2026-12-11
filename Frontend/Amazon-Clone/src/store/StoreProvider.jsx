@@ -9,6 +9,9 @@ const reducer = (state, change) => ({ ...state, ...(typeof change === 'function'
 export default function StoreProvider({ children }) {
   const [state, set] = useReducer(reducer, initialState)
   const actions = useMemo(() => createActions(set), [])
+  useEffect(() => {
+    actions.sync(state)
+  }, [actions, state])
 
   useEffect(() => {
     let live = true

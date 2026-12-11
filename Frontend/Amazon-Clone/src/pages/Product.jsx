@@ -8,7 +8,6 @@ import Reviews from '../components/Reviews'
 import Row from '../components/Row'
 import Stars from '../components/Stars'
 import { couponLive, couponPercent, couponPrice } from '../data/coupons'
-import { products } from '../data/products'
 import { ratingCount } from '../data/reviews'
 import usePageTitle from '../hooks/usePageTitle'
 import { usedCoupons } from '../store/selectors'
@@ -21,10 +20,12 @@ const perks = [['🚚', 'Free Delivery'], ['↩️', 'Easy Returns'], ['🔒', '
 
 export default function Product() {
   const { id } = useParams()
+  const { state } = useStore()
+  const { products } = state
   // compare as strings so "1abc", "01" or "1.0" never match product 1
   const product = products.find((p) => String(p.id) === id)
   usePageTitle(product?.title)
-  const used = usedCoupons(useStore().state)
+  const used = usedCoupons(state)
 
   if (!product) return <Notice title="Product not found" message="We couldn’t find the product you’re looking for." cta="Continue shopping" />
 

@@ -1,7 +1,7 @@
 import { vi } from 'vitest'
 import { couponPercent, couponPrice } from '../data/coupons'
 import { usedCoupons } from '../store/selectors'
-import { getProduct } from '../data/products'
+import { getProduct, products as bundled } from '../data/products'
 import { maxQty } from '../utils/pricing'
 
 // A small in-memory stand-in for the backend, following the same contract (see Backend/README.md).
@@ -9,18 +9,31 @@ import { maxQty } from '../utils/pricing'
 const ok = (body, status = 200) => [status, body]
 const err = (status, code, message, fields) => [status, { error: { code, message, fields } }]
 
-export function installFakeApi({ user = null, cart = [], wishlist = [], orders = [], reviews = [], addresses = [] } = {}) {
-  const world = { users: [], session: null, carts: {}, wishes: {}, orders: {}, saved: {}, chosen: {}, reviews, offline: false, failures: [], calls: [] }
+export function installFakeApi({ user = null, cart = [], wishlist = [], orders = [], reviews = [], addresses = [], balance = 0, catalogue = bundled } = {}) {
+  const world = { users: [], session: null, carts: {}, wishes: {}, orders: {}, saved: {}, chosen: {}, wallets: {}, catalogue, reviews, offline: false, failures: [], calls: [] }
   const add = (u) => {
     world.users.push({ id: `id-${u.email}`, password: 'longenough1', ...u })
     world.carts[u.email] = cart.map((l) => ({ ...l }))
     world.wishes[u.email] = [...wishlist]
     world.orders[u.email] = orders.map((o) => ({ ...o })) // copies, so one test cancelling an order cannot change another test's data
+    world.wallets[u.email] = { balance, transactions: [] }
     world.saved[u.email] = addresses.map((a, i) => ({ id: `ad${i + 1}`, ...a }))
   }
   if (user) {
     add(user)
     world.session = user.email
+  }
+  // one sample code, same rules as the server's WELCOME10; the real rules are tested in the backend
+  const CODE = { code: 'WELCOME10', percent: 10, maxOff: 500, minOrder: 999 }
+  const codeOff = (total) => Math.min(Math.floor((total * CODE.percent) / 100), CODE.maxOff)
+  const quote = () => {
+    const used = usedCoupons({ orders: world.orders[me().email] })
+    return world.carts[me().email].reduce((sum, l) => sum + couponPrice(getProduct(l.productId), used) * l.qty, 0)
+  }
+  const codeProblem = (code, total) => {
+    if (String(code).trim().toUpperCase() !== CODE.code) return 'This code is not valid.'
+    if (world.orders[me().email].some((o) => o.couponCode === CODE.code && o.status !== 'cancelled')) return 'You have already used this code.'
+    return total < CODE.minOrder ? `Add items worth ₹${CODE.minOrder - total} more to use this code.` : null
   }
   const me = () => world.users.find((u) => u.email === world.session)
   const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email })
@@ -58,6 +71,9 @@ export function installFakeApi({ user = null, cart = [], wishlist = [], orders =
       return ok({ review })
     }
 
+    if (method === 'GET' && path === '/coupons') return ok({ coupons: [CODE] })
+    if (method === 'GET' && path === '/products') return ok({ products: world.catalogue })
+
     if (!me()) return err(401, 'UNAUTHENTICATED', 'Please sign in.')
     const email = me().email
     const lines = world.carts[email]
@@ -72,6 +88,24 @@ export function installFakeApi({ user = null, cart = [], wishlist = [], orders =
         else if (maxQty(product) > 0) lines.push({ productId, qty: Math.min(maxQty(product), qty) })
       }
       return asCart()
+    }
+    if (method === 'POST' && path === '/coupons/check') {
+      const total = quote()
+      const bad = codeProblem(body.code, total)
+      return bad ? err(400, 'INVALID_COUPON', bad) : ok({ code: CODE.code, percent: CODE.percent, off: codeOff(total), total, payable: total - codeOff(total) })
+    }
+    const wallet = world.wallets[email]
+    const ledger = (kind, reason, amount, orderId = null) => {
+      wallet.balance += kind === 'credit' ? amount : -amount
+      wallet.transactions.unshift({ id: `t${wallet.transactions.length + 1}`, kind, reason, amount, balanceAfter: wallet.balance, orderId, date: '2026-12-12T10:00:00.000Z' })
+    }
+    if (method === 'GET' && path === '/wallet') return ok({ ...wallet })
+    if (method === 'POST' && path === '/wallet/topup') {
+      if (!Number.isInteger(body.amount) || body.amount < 1) return err(400, 'INVALID_INPUT', 'Some fields are invalid.', [{ field: 'amount', message: 'Enter an amount of at least ₹1.' }])
+      if (body.amount > 10000) return err(400, 'INVALID_INPUT', 'Some fields are invalid.', [{ field: 'amount', message: 'You can add at most ₹10,000 at a time.' }])
+      if (wallet.balance + body.amount > 50000) return err(400, 'WALLET_FULL', 'Your balance can hold at most ₹50,000.')
+      ledger('credit', 'topup', body.amount)
+      return ok({ ...wallet }, 201)
     }
     const item = path.match(/^\/cart\/items\/(\d+)$/)
     if (item && method === 'PUT') {
@@ -119,21 +153,30 @@ export function installFakeApi({ user = null, cart = [], wishlist = [], orders =
       const order = world.orders[email].find((o) => o.id === cancel[1])
       if (!order) return err(404, 'NOT_FOUND', 'Order not found.')
       order.status = 'cancelled'
+      if (order.payment === 'wallet' && order.paid) ledger('credit', 'refund', order.paid, order.id)
       return ok({ order })
     }
     if (method === 'GET' && path === '/orders') return ok({ orders: world.orders[email] })
     if (method === 'POST' && path === '/orders') {
       if (!lines.length) return err(400, 'CART_EMPTY', 'Your cart is empty.')
       const used = usedCoupons({ orders: world.orders[email] }) // same rule as the server: one use per product
+      const bad = body.couponCode && codeProblem(body.couponCode, quote())
+      if (bad) return err(400, 'INVALID_COUPON', bad)
+      const payable = quote() - (body.couponCode ? codeOff(quote()) : 0)
+      if (body.payment === 'wallet' && wallet.balance < payable) return err(400, 'INSUFFICIENT_BALANCE', 'Your Amazon Pay balance does not cover this order.')
       const order = {
         id: `OD${String(world.orders[email].length + 1).padStart(12, '0')}`,
         date: '2026-12-10T10:00:00.000Z',
         status: 'placed',
         payment: body.payment,
         address: body.address,
+        couponCode: body.couponCode ? CODE.code : null,
+        paid: payable,
+        codeOff: body.couponCode ? codeOff(quote()) : 0,
         items: lines.map((l) => ({ id: l.productId, title: getProduct(l.productId).title, qty: l.qty, price: couponPrice(getProduct(l.productId), used), couponPercent: couponPercent(getProduct(l.productId), used) })),
       }
       world.orders[email] = [order, ...world.orders[email]]
+      if (body.payment === 'wallet') ledger('debit', 'order', payable, order.id)
       world.carts[email] = []
       return ok({ order }, 201)
     }
@@ -150,6 +193,7 @@ export function installFakeApi({ user = null, cart = [], wishlist = [], orders =
 
   return {
     world,
+    addUser: add, // a registered shopper who is not signed in yet
     // the next matching request gets this error instead of a normal answer
     failNext: (method, path, status, code, message, fields) => world.failures.push({ method, path, response: err(status, code, message, fields) }),
   }

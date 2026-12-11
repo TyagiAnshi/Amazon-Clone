@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import DisabledFilters from '../components/DisabledFilters'
 import FilterPanel from '../components/FilterPanel'
+import PromoCodes from '../components/PromoCodes'
+import Notice from '../components/Notice'
 import ProductCard from '../components/ProductCard'
 import RadioGroup from '../components/RadioGroup'
 import { couponPercent, couponPrice, couponProducts } from '../data/coupons'
@@ -13,20 +15,20 @@ import { discountPercent } from '../utils/pricing'
 import { formatPrice } from '../utils/formatPrice'
 import { filterProducts, NO_FILTER } from '../utils/productFilter'
 
-const prices = couponProducts.map((p) => p.price)
-const LOW = Math.min(...prices)
-const HIGH = Math.max(...prices)
-const TOP_DISCOUNT = Math.max(...couponProducts.map(discountPercent))
-const categories = [...new Set(couponProducts.map((p) => p.category))].sort()
-const START = { ...NO_FILTER, minPrice: LOW, maxPrice: HIGH }
 const pills = [['/grocery', 'Grocery'], ['/c/mobiles', 'Mobiles'], ['/c/electronics', 'Electronics'], ['/c/bestsellers', 'Bestsellers']]
 
-export default function Coupons() {
-  usePageTitle('Coupons')
+// Everything that depends on the list of coupon products lives here, so a new catalogue starts it fresh (see `key` below)
+function CouponResults({ list }) {
   const used = usedCoupons(useStore().state)
+  const prices = list.map((p) => p.price)
+  const LOW = Math.min(...prices)
+  const HIGH = Math.max(...prices)
+  const TOP_DISCOUNT = Math.max(...list.map(discountPercent))
+  const categories = [...new Set(list.map((p) => p.category))].sort()
+  const START = { ...NO_FILTER, minPrice: LOW, maxPrice: HIGH }
   const [f, setF] = useState(START)
   const set = (patch) => setF((old) => ({ ...old, ...patch }))
-  const shown = useMemo(() => filterProducts(couponProducts, f), [f])
+  const shown = useMemo(() => filterProducts(list, f), [list, f])
   const active = [
     f.category && f.category,
     f.minRating && `${f.minRating} stars & up`,
@@ -38,6 +40,7 @@ export default function Coupons() {
     <main className="coupons">
       <nav className="deal-menu" aria-label="Deals"><Link to="/c/deals">Today’s Deals</Link><Link to="/coupons" aria-current="page">Coupons</Link></nav>
       <h1>Coupons</h1>
+      <PromoCodes />
       <nav className="subtabs" aria-label="Shop by section">
         {pills.map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}
         <Link to="/coupons" aria-current="page">Coupons</Link>
@@ -77,4 +80,11 @@ export default function Coupons() {
       </div>
     </main>
   )
+}
+
+export default function Coupons() {
+  usePageTitle('Coupons')
+  const list = couponProducts(useStore().state.products)
+  if (!list.length) return <><PromoCodes /><Notice title="No coupons right now" message="Check back soon. Coupons come and go." cta="Back to home" /></>
+  return <CouponResults key={`${list.length}-${Math.min(...list.map((p) => p.price))}`} list={list} />
 }

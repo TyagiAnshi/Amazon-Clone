@@ -9,10 +9,11 @@ A single-page web app that imitates the Amazon.in storefront. The React app talk
 
 | Area | Status |
 |---|---|
-| Home, product, search, section pages, 404 | Built (catalogue is static in the frontend) |
+| Home, product, search, section pages, 404 | Built (catalogue loaded from the API, DEC-051) |
 | Register, sign-in, account, cart, wish list, checkout, orders, reviews | Built, backed by the API (DEC-028, DEC-032 to DEC-036) |
 | Backend API | Built in `Backend/`; run against MongoDB 9.0.9 and driven from a real browser on 2026-12-10 |
-| Frontend reading products from the API; real payments; refresh tokens or session revoke | Not built |
+| Real payments; refresh tokens or session revoke | Not built |
+| Frontend reading products from the API (bundled file as fallback, DEC-051) | Built |
 
 ```mermaid
 flowchart LR
@@ -42,7 +43,7 @@ Source root: `Frontend/Amazon-Clone/src/`
 | `/product/:id` | `Product` | Amazon-style product page. Unknown id shows "Product not found". |
 | `/search?q=` | `Search` | Filters products by title and category. Empty query lists everything. |
 | `/c/:slug` | `Collection` | Section page from `src/data/navigation.js` (DEC-024). A section with `to` (Grocery, Coupons, Amazon Pay, Customer Service) redirects to its own page (DEC-042) |
-| `/amazon-pay` | `AmazonPay` | Look-alike hub from `src/data/amazonPay.js`. No wallet exists: every tile shows "isn’t available in the demo yet" (DEC-040) |
+| `/amazon-pay` | `AmazonPay` | Wallet for a signed-in shopper (balance, add money, statement, DEC-054) plus look-alike tiles from `src/data/amazonPay.js` that say "isn’t available in the demo yet" |
 | `/customer-service` | `CustomerService` | Greeting, latest order card, the user's orders in tabs with Load more, searchable help topics from `src/data/help.js`. Needs no sign-in to open; order parts ask to sign in (DEC-040) |
 | `/coupons` | `Coupons` | Products with a sample coupon (`src/data/coupons.js`), a left filter sidebar (department, reviews, price and discount sliders work; the pasted gift-card groups from `src/data/couponFilters.js` are shown disabled), filters in `src/utils/productFilter.js` (DEC-041). The coupon (`coupon`, `couponEnds` in the catalogue) is charged at checkout by the server, once per shopper per product until it ends (`Backend/src/rules.js`, DEC-043, DEC-044) |
 | `/grocery` | `Grocery` | Category tree, tiles, banner and rows; category (`?type=`), reviews, price, discount and coupon filters work, other groups are disabled (DEC-042) |
@@ -97,6 +98,8 @@ Source root: `Frontend/Amazon-Clone/src/`
 | `src/routes/cart.js` | `GET /api/cart`, `POST /api/cart/items` (add one or many), `PUT` and `DELETE /api/cart/items/:productId` |
 | `src/routes/wishlist.js` | `GET /api/wishlist`, `PUT` and `DELETE /api/wishlist/:productId` |
 | `src/routes/addresses.js` | `GET`, `POST /api/addresses`, `PUT /api/addresses/:id/default`, `DELETE /api/addresses/:id` (saved delivery addresses, at most 10, DEC-046) |
+| `src/routes/coupons.js`, `src/pricing.js`, `src/models/Coupon.js` | Promo codes: public list, `POST /api/coupons/check`, and the price and code checks shared with orders (DEC-053) |
+| `src/routes/wallet.js`, `src/wallet.js`, `src/models/WalletTxn.js` | Amazon Pay wallet: balance on `User.balance`, atomic credit and debit, statement lines (DEC-054) |
 | `src/routes/orders.js` | `POST /api/orders`, `GET /api/orders`, `GET /api/orders/:id` and `POST /api/orders/:id/cancel` (owner only; cancel restores stock once, DEC-049) |
 | `src/routes/reviews.js` | `GET` (public) and `PUT` (signed in) `/api/products/:productId/reviews` |
 | `src/cart.js`, `src/rules.js` | Cart rules (caps, merge, concurrent-edit retry), shared limits and validators |
@@ -133,9 +136,14 @@ erDiagram
     USER ||--o{ ORDER : places
     USER ||--o{ REVIEW : writes
     PRODUCT ||--o{ REVIEW : "has"
-    USER { string name string email string passwordHash array cart array wishlist }
+    COUPON }o--o{ USER : "usedBy"
+    COUPON ||--o{ ORDER : "applied to"
+    USER { string name string email string passwordHash array cart array wishlist int balance }
+    WALLETTXN { string kind string reason int amount int balanceAfter string orderId }
     PRODUCT { int id string title int price int mrp float rating string category int stock array gallery }
-    ORDER { string orderId string payment object address array items }
+    ORDER { string orderId string payment object address array items string couponCode int codeOff }
+    USER ||--o{ WALLETTXN : "statement"
+    COUPON { string code int percent int maxOff int minOrder date expires array usedBy }
     REVIEW { int productId int stars string headline string body }
 ```
 `USER.cart` is a list of `{productId, qty}` and `USER.wishlist` a list of product ids. `ORDER.items` keep the title and price at order time. `REVIEW` has a unique index on (product, user).
@@ -268,7 +276,7 @@ sequenceDiagram
         A->>P: show problem banner, keep old data
     end
 ```
-Forms (sign in, register, checkout, review) call `signIn`, `register`, `placeOrder`, `saveReview`, which throw, and show the message with `formErrors()` next to the field or above the button. Signed-out visitors who press a cart, wish list or review button are sent to `/login` and back (`useRequireSignIn`, DEC-033).
+Forms (sign in, register, checkout, review) call `signIn`, `register`, `placeOrder`, `saveReview`, which throw, and show the message with `formErrors()` next to the field or above the button. Signed-out visitors who press a wish list or review button are sent to `/login` and back (`useRequireSignIn`, DEC-033). Cart buttons work for guests: the cart lives in `localStorage` (`store/guestCart.js`, ids and quantities only) and is merged into the account on sign-in (DEC-052).
 
 ### 5.2 Checkout
 ```mermaid

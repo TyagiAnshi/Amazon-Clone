@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import CartLine from '../components/CartLine'
 import Notice from '../components/Notice'
 import usePageTitle from '../hooks/usePageTitle'
-import { cartCount, cartLines, subtotal } from '../store/selectors'
+import { cartCount, cartLines, currentUser, subtotal } from '../store/selectors'
 import { useStore } from '../store/useStore'
 import { formatPrice } from '../utils/formatPrice'
 
@@ -26,6 +26,7 @@ export default function Cart() {
         <p>{total}</p>
         <p className="in-stock">Your order qualifies for FREE delivery</p>
         <Link to="/checkout" className="btn buy">Proceed to Buy</Link>
+        {!currentUser(state) && <p className="muted">Sign in to check out. Your cart is kept.</p>}
       </aside>
     </main>
   )

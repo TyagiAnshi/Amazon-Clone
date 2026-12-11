@@ -34,7 +34,7 @@ The browser only ever talks to the dev server, which forwards `/api` to the back
 | `/search`, `/c/:slug` | Search results with sorting and filters (department, reviews, price, discount, coupons); category collections (`/c/grocery`, `/c/coupons` and similar redirect to their own page) | no |
 | `/grocery` | Grocery & Gourmet Foods: category tree, tiles, banner, filters (category, reviews, price, discount, coupons) | no |
 | `/coupons` | Products with a coupon and a filter sidebar; coupons are charged at checkout until they end, once per product per shopper | no |
-| `/amazon-pay` | Amazon Pay hub (display only) | no |
+| `/amazon-pay` | Amazon Pay wallet: balance, add money, statement (other tiles display only) | signed-in part |
 | `/customer-service` | Your orders, help topics and search | signed-out view is limited |
 | `/cart`, `/wishlist` | Cart and wish list | page opens (empty when signed out); *adding* items sends you to `/login` and back |
 | `/login`, `/register` | Sign in and create account | no |
@@ -54,7 +54,7 @@ src/
   api/client.js fetch wrapper: 10 s timeout, same-origin cookie, one error type
   hooks/        usePageTitle, useRequireSignIn, useReturnPath
   utils/        formatPrice, formatDate, pricing, validate
-  data/         static catalogue, navigation, payment options, generated sample reviews (not real feedback)
+  data/         bundled catalogue (fallback), navigation, payment options, generated sample reviews (not real feedback)
   test/         fakeApi.js (stubs fetch for tests)
   app.test.jsx  page-flow tests
 ```
@@ -66,7 +66,7 @@ src/
 - There are no automatic retries; failures show a clear message and the user can try again.
 
 ## Notes
-- The product catalogue shown on pages is a static file (`src/data/products.js`); the backend seed script reuses it so ids and prices match.
+- Pages read products from the store: the server's catalogue (`GET /api/products`) when it loads, otherwise the bundled `src/data/products.js`. The backend seed script reuses that file, so it is also how you change the catalogue (then re-seed).
 - Without the API running, pages and products still show, but sign-in, cart, wish list, orders and reviews show "We can't reach the server".
-- No payment is taken; checkout only records the chosen method.
+- Only the Amazon Pay balance is charged at checkout; other methods are only recorded.
 - More detail: [`../../docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) and [`../../docs/DECISIONS.md`](../../docs/DECISIONS.md).

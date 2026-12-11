@@ -1,17 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { drawerSections } from '../data/drawer'
-import { products } from '../data/products'
 import { currentUser } from '../store/selectors'
 import { useStore } from '../store/useStore'
 
-const categories = [...new Set(products.map((p) => p.category))].sort()
 const FEW = 5
 
 // The "All" menu: slides in from the left over a dark backdrop. Closes on a link, the X, the backdrop or Escape.
 export default function SideDrawer({ onClose }) {
   const { state, actions } = useStore()
   const user = currentUser(state)
+  const categories = useMemo(() => [...new Set(state.products.map((p) => p.category))].sort(), [state.products])
   const [all, setAll] = useState(false)
   const closeButton = useRef(null)
 

@@ -3,9 +3,8 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import Img from '../components/Img'
 import Notice from '../components/Notice'
 import { PAYMENT_LABELS } from '../data/payments'
-import { getProduct } from '../data/products'
 import usePageTitle from '../hooks/usePageTitle'
-import { orderTotal } from '../store/selectors'
+import { findProduct, orderTotal } from '../store/selectors'
 import { useStore } from '../store/useStore'
 import { formatDate } from '../utils/formatDate'
 import { formatPrice } from '../utils/formatPrice'
@@ -37,15 +36,19 @@ export default function OrderDetail() {
       </div>
       <div className="order">
         <h2>Items</h2>
-        {order.items.map((i) => (
+        {order.items.map((i) => {
+          const p = findProduct(state, i.id)
+          return (
           <div className="cart-line" key={i.id}>
-            <Link to={`/product/${i.id}`}><Img src={getProduct(i.id).image} alt={getProduct(i.id).title} /></Link>
+            <Link to={`/product/${i.id}`}><Img src={p?.image} alt={p?.title ?? i.title} /></Link>
             <div className="cart-line-info">
-              <Link className="link" to={`/product/${i.id}`}>{getProduct(i.id).title}</Link>
+              <Link className="link" to={`/product/${i.id}`}>{p?.title ?? i.title}</Link>
               <span>{formatPrice(i.price)} × {i.qty}{i.couponPercent > 0 && ` (${i.couponPercent}% coupon applied)`}</span>
             </div>
           </div>
-        ))}
+          )
+        })}
+        {order.codeOff > 0 && <p>Promo code {order.couponCode}: <b>−{formatPrice(order.codeOff)}</b></p>}
         <p className="cart-total">Order total: <b>{formatPrice(orderTotal(order))}</b></p>
         {order.status !== 'cancelled' && (asking ? (
           <p role="group" aria-label="Confirm cancel">Cancel this order? The items go back into stock.{' '}

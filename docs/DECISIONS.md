@@ -13,6 +13,110 @@ Newest first. Never delete a record. Mark old ones `Superseded by DEC-###` inste
 
 ---
 
+## DEC-054 — Amazon Pay wallet: balance on the user, atomic changes, a statement list
+- **Date:** 2026-12-12
+- **Status:** Accepted (owner chose: wallet as a payment method when the balance covers the total, free demo top-ups with caps, refund on cancel, visible transactions)
+- **Related task:** TASK-025
+- **Related:** DEC-053 (promo codes), DEC-035 (no transactions)
+
+### Decision
+- **Balance** is `User.balance` in whole rupees. It changes only through single atomic updates in `Backend/src/wallet.js`, each with its rule in the filter: top-up needs `balance <= 50000 - amount`; debit needs `balance >= amount`. Two requests at once cannot overspend or overfill.
+- **Top-up** `POST /api/wallet/topup {amount}`: whole rupees, 1 to 10,000 per top-up, balance at most 50,000. Free and instant; no real money moves.
+- **Pay** with `payment: "wallet"` on `POST /api/orders`: the whole total (items after product coupons, less any promo code) is debited after stock is taken and before the order is saved. If the order then fails, the money is credited back. Not enough balance gives `INSUFFICIENT_BALANCE` and nothing changes.
+- **Cancel** a wallet order: the same atomic status flip that restores stock also refunds the amount paid, so a repeat or simultaneous cancel refunds once. Cash, UPI and card orders never touch the wallet.
+- **Statement** `WalletTxn` (credit or debit, reason `topup`, `order` or `refund`, amount, balance after, order id). It is written after the balance changes, so the balance is the truth and the list is the record. `GET /api/wallet` returns the balance and the last 50 lines.
+- **UI.** The Amazon Pay page shows the balance, an Add money form and the statement. At Checkout the "Amazon Pay balance" option is disabled with a reason when the balance is below the total, and falls back to Cash on Delivery if the total grows or a code is removed.
+
+### Alternatives considered
+- Store the balance as a sum of the statement: always consistent but slow and hard to guard against overspending atomically.
+- Partial wallet payment: rejected by the owner; the whole total only.
+- Whole rupees vs paise: whole rupees, since every price in the shop is whole rupees.
+
+### Impact / risks
+- Without transactions, a crash after a debit and before the order is saved would lose the money until fixed by hand. The window is small and the failure path credits back.
+- A statement line can be missing if its write fails after the balance changed (logged). The balance stays right.
+- A refund can take the balance above ₹50,000 if the shopper topped up in between; the cap only applies to top-ups.
+- Existing accounts have no `balance` field; reads treat it as 0 and the top-up filter accepts a missing field.
+
+---
+
+## DEC-053 — Promo codes: stacked on product coupons, one use per shopper, checked by the server
+- **Date:** 2026-12-12
+- **Status:** Accepted (owner chose stacking, percent with cap, minimum, expiry and once per shopper)
+- **Related task:** TASK-024
+- **Related:** DEC-044 (product coupons)
+
+### Decision
+- **Model.** `Coupon` (`models/Coupon.js`): `code`, `percent` (1-90), `maxOff` (rupees), `minOrder`, `expires`, `usedBy` (shopper ids). The seed adds WELCOME10 (10%, up to ₹500, from ₹999), FESTIVE15 (15%, up to ₹1,500, from ₹4,999) and SAVE5 (5%, up to ₹200, from ₹499), all ending 2027-01-31, and keeps `usedBy` when re-run.
+- **Order of discounts.** Product coupons first (item prices), then the code takes `min(floor(total × percent / 100), maxOff)` off the total. `rules.js: codeOff`, `pricing.js: checkCode`.
+- **Where it is applied.** `POST /api/orders` accepts `couponCode`. The server re-checks it, claims it with one atomic update (`usedBy` must not contain the shopper), saves `couponCode` and `codeOff` on the order. Item prices stay as paid after product coupons; the order total is items minus `codeOff`.
+- **Preview.** `POST /api/coupons/check` (signed in) prices the user's own cart and returns the discount without claiming. `GET /api/coupons` (public) lists codes that have not ended, shown on the Coupons page.
+- **Failures.** A refused order, or a failure after the claim, releases the code. Cancelling an order frees its code again, like product coupons.
+- **Messages.** Unknown or badly formed, expired, below the minimum ("Add items worth ₹N more") and already used.
+- **UI.** The code box sits in the Checkout summary only (`components/PromoCode.jsx`). The Cart page does not have one, to keep the cart simple.
+
+### Alternatives considered
+- Discount per item: harder to cap and to explain. Rejected.
+- Computing the discount in the browser: never trusted for money.
+- A code that stays used after cancel: stricter but inconsistent with product coupons.
+
+### Impact / risks
+- Codes are public in the Coupons page list (demo). A real shop would keep private codes out of a public list.
+- Without transactions a crash between the claim and the order could leave a code claimed with no order; the shopper would see "already used" (same class of risk as DEC-035).
+- Atlas needs `npm run seed` to create the codes.
+
+---
+
+## DEC-052 — Guest cart kept in the browser (exception to "no browser storage")
+- **Date:** 2026-12-12
+- **Status:** Accepted (owner approved localStorage for the guest cart, ids and quantities only)
+- **Related task:** TASK-023
+- **Related:** DEC-021 and DEC-028 (user data lives on the server), DEC-033 (sign-in guard)
+
+### Decision
+- A visitor who is not signed in can add to the cart. The cart is stored in `localStorage` under `guestCart` as `[{ id, qty }]` and nothing else (`store/guestCart.js`). No names, addresses or tokens.
+- On read, `cleanCart` drops anything that is not a unique integer id with a quantity of 1 to 10, and keeps at most 20 lines. Edited or corrupt storage gives an empty cart.
+- Adds follow the server's rules: sold-out and unknown products are skipped, quantity stops at 10 or the stock, and a cart over 20 lines shows "Your cart is full."
+- On sign-in or register, `mergeGuestCart` sends the lines to `POST /api/cart/items` (the server applies its own limits) and then clears the browser copy. If that call fails, the account is still signed in, the browser copy is kept and a message says so.
+- Checkout, wish list and reviews still need an account. The Cart page tells guests to sign in to check out.
+- Actions wait for the first sign-in check (`known` promise in `store/actions.js`) before choosing guest or server, so an early click is not treated as a guest's.
+
+### Alternatives considered
+- Keep forcing sign-in on every add: simple, but loses sales intent. Rejected by the owner.
+- A server-side guest cart with a cookie: needs a new collection and clean-up job. Heavier than ids in the browser.
+
+### Impact / risks
+- This is the only data written to browser storage. Another tab sees changes after a reload.
+- Stored prices are never trusted: lines hold ids only and prices come from the catalogue.
+- Tests: `store/guestCart.test.js`, plus guest, reload, merge and merge-failure tests in `app.test.jsx`.
+
+---
+
+## DEC-051 — The shop loads its catalogue from the API, with the bundled copy as fallback
+- **Date:** 2026-12-12
+- **Status:** Accepted (owner approved loading from the API with the bundled file kept as fallback)
+- **Related task:** TASK-022
+- **Related:** DEC-036 (seed reuses the frontend file), DEC-044 (coupons live in the catalogue)
+
+### Decision
+- **Source of truth.** At start-up the shop calls `GET /api/products` and keeps the result in the store (`state.products`, `state.catalogue` = `server` or `bundled`). The list endpoint now returns up to 500 products (was 100).
+- **Fallback.** If the call fails, or the reply is not a non-empty list of products with the expected fields (`isCatalogue` in `store/actions.js`), the shop keeps `src/data/products.js`, so browsing works while the API sleeps or is down. The failure is logged with `console.warn` and never shows an error banner.
+- **No blocking.** The page does not wait for the catalogue; products appear from the bundled copy first and switch when the server answers.
+- **Fresh stock.** The catalogue is fetched again after an order is placed and after one is cancelled.
+- **One way to read products.** Pages and selectors use `state.products` (`findProduct` in `store/selectors.js`), not the file. `sections[].list(products)` and `couponProducts(products)` now take the list. Order pages fall back to the title stored on the order if a product is missing.
+- The seed script still reads `src/data/products.js`, so the file stays the way to change the catalogue until there is an admin screen.
+
+### Alternatives considered
+- API only, no bundled copy (an empty site while Render wakes or when offline).
+- Keeping the static import and only refreshing stock (the duplicate stays).
+
+### Consequences
+- Prices, stock and coupons shown now match what the server charges, including after a re-seed without a new frontend deploy.
+- The bundled copy can be stale; it is used only when the API cannot be reached.
+- The Coupons page shows "No coupons right now" when none are active. This matters after 31 Jan 2027, when every coupon ends.
+
+---
+
 ## DEC-050 — Mobile layout: collapsible filters and stacked pages
 - **Date:** 2026-12-12
 - **Status:** Accepted (owner asked for a mobile pass; the approach is assumed)

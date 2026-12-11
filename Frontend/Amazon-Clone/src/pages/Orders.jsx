@@ -1,9 +1,8 @@
 import { Link } from 'react-router-dom'
 import Img from '../components/Img'
 import Notice from '../components/Notice'
-import { getProduct } from '../data/products'
 import usePageTitle from '../hooks/usePageTitle'
-import { orderTotal } from '../store/selectors'
+import { findProduct, orderTotal } from '../store/selectors'
 import { useStore } from '../store/useStore'
 import { formatDate } from '../utils/formatDate'
 import { formatPrice } from '../utils/formatPrice'
@@ -22,9 +21,10 @@ export default function Orders() {
         <article className="order" key={o.id}>
           <p className="muted">Order placed <b>{formatDate(o.date)}</b> · Total <b>{formatPrice(orderTotal(o))}</b> · Order # {o.id}{o.status === 'cancelled' && <> · <b className="cancelled">Cancelled</b></>}</p>
           <div className="order-items">
-            {o.items.map((i) => (
-              <Link key={i.id} to={`/product/${i.id}`}><Img src={getProduct(i.id).image} alt={getProduct(i.id).title} /></Link>
-            ))}
+            {o.items.map((i) => {
+              const p = findProduct(state, i.id)
+              return <Link key={i.id} to={`/product/${i.id}`}><Img src={p?.image} alt={p?.title ?? i.title} /></Link>
+            })}
           </div>
           <Link className="btn" to={`/orders/${o.id}`}>View order details</Link>
         </article>

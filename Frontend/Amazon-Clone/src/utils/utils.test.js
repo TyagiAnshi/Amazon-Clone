@@ -81,9 +81,10 @@ describe('catalogue data', () => {
 
 describe('coupons and product filters', () => {
   it('gives about three in four products a sample coupon, always a real saving', () => {
-    expect(couponProducts.length).toBeGreaterThan(products.length / 2)
-    expect(couponProducts.length).toBeLessThan(products.length)
-    for (const p of couponProducts) expect(couponPrice(p)).toBeLessThan(p.price)
+    const couponList = couponProducts(products)
+    expect(couponList.length).toBeGreaterThan(products.length / 2)
+    expect(couponList.length).toBeLessThan(products.length)
+    for (const p of couponList) expect(couponPrice(p)).toBeLessThan(p.price)
     expect(couponPercent({ id: 4 })).toBe(0)
   })
 

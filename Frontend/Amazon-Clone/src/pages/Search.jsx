@@ -5,8 +5,8 @@ import Notice from '../components/Notice'
 import ProductGrid from '../components/ProductGrid'
 import RadioGroup from '../components/RadioGroup'
 import { discountSteps, priceBuckets, sortOptions } from '../data/filters'
-import { products } from '../data/products'
 import usePageTitle from '../hooks/usePageTitle'
+import { useStore } from '../store/useStore'
 import { filterProducts, NO_FILTER, sortProducts } from '../utils/productFilter'
 
 const START = { category: '', rating: 0, bucket: 0, discount: 0, coupon: false, sort: 'featured' }
@@ -48,6 +48,7 @@ function Results({ q, found }) {
 
 export default function Search() {
   const [params] = useSearchParams()
+  const { products } = useStore().state
   const q = (params.get('q') ?? '').trim().slice(0, 100)
   const needle = q.toLowerCase()
   const found = needle ? products.filter((p) => `${p.title} ${p.category}`.toLowerCase().includes(needle)) : products
