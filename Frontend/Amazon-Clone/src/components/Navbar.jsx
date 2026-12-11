@@ -5,6 +5,7 @@ import { cartCount, deliverTo } from '../store/selectors'
 import { useStore } from '../store/useStore'
 import AccountMenu from './AccountMenu'
 import LocationModal from './LocationModal'
+import SideDrawer from './SideDrawer'
 
 function NavItem({ top, bottom, to }) {
   const Tag = to ? Link : 'div'
@@ -21,7 +22,9 @@ export default function Navbar() {
   const [params] = useSearchParams()
   const { state } = useStore()
   const [locating, setLocating] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   const where = deliverTo(state)
+  const closeMenu = useCallback(() => setMenuOpen(false), [])
   const closeLocating = useCallback(() => setLocating(false), []) // stable, so the window keeps its focus while the store updates
   const q = params.get('q') ?? ''
 
@@ -48,9 +51,10 @@ export default function Navbar() {
         <NavItem top="Returns" bottom="& Orders" to="/orders" />
         <Link to="/cart" className="cart" aria-label={`Cart, ${cartCount(state)} ${cartCount(state) === 1 ? 'item' : 'items'}`}>🛒 <b>Cart</b> <span>{cartCount(state)}</span></Link>
       </div>
+      {menuOpen && <SideDrawer onClose={closeMenu} />}
       {locating && <LocationModal onClose={closeLocating} />}
       <nav className="subnav">
-        <Link to="/search"><b>☰ All</b></Link>
+        <button className="all-menu" aria-haspopup="dialog" onClick={() => setMenuOpen(true)}><b>☰ All</b></button>
         {sections.map((s) => <Link key={s.slug} to={s.to ?? `/c/${s.slug}`}>{s.label}</Link>)}
       </nav>
     </header>

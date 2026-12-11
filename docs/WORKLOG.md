@@ -4,6 +4,32 @@ Newest first. One entry per task.
 
 ---
 
+## [2026-12-12] TASK-018 — "All" side menu and closable cart panel
+
+### Summary
+Clicking "All" opens a left drawer like the screenshots; the cart panel on the right can be closed and reopened. Frontend 67 tests pass (3 new); lint and build clean; checked in a real browser. No backend change.
+
+### What was done
+- `components/SideDrawer.jsx`, `data/drawer.js`, `components/Navbar.jsx` ("All" is now a button), `components/CartSidebar.jsx` (close X and cart tab), `App.css`.
+- Tests: drawer content, expand, close on link, Escape and X; visitor and sign-out; cart close, stay closed across pages, reopen.
+- DEC-047.
+
+### How it was done
+```mermaid
+flowchart LR
+  A[All button] --> D[SideDrawer]
+  D -->|link, X, backdrop, Escape| C[closed]
+  D --> S[Search by category]
+  X[Cart panel X] --> T[Cart tab]
+  T -->|click| P[Cart panel]
+```
+
+### Risks
+- Entries without a page behind them are not shown (DEC-047).
+- The closed state resets on reload.
+
+---
+
 ## [2026-12-12] TASK-017 — Account menu, saved addresses and location window
 
 ### Summary
