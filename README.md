@@ -2,6 +2,9 @@
 
 An Amazon.in-style online store built as a learning project. React frontend, Express + MongoDB API.
 
+**Live demo:** [https://amazon-clone-silk-nu.vercel.app](https://amazon-clone-silk-nu.vercel.app)
+(frontend on Vercel; the API runs on Render's free tier, so the first request after a quiet period can take about 30 seconds.)
+
 > Not affiliated with Amazon. No real payments are taken; checkout only records the chosen method.
 
 ## Features

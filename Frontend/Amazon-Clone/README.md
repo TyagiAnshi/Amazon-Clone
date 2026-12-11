@@ -1,6 +1,6 @@
 # Amazon Clone: frontend
 
-The React app of an Amazon.in-style store. It talks to the Express + MongoDB API in [`../../Backend`](../../Backend/README.md). For the whole project, see the [root README](../../README.md).
+The React app of an Amazon.in-style store. It talks to the Express + MongoDB API in [`../../Backend`](../../Backend/README.md). For the whole project, see the [root README](../../README.md). Live demo: [amazon-clone-silk-nu.vercel.app](https://amazon-clone-silk-nu.vercel.app).
 
 ## Stack
 React 19 · Vite 8 · react-router-dom 7 · plain CSS · Vitest + React Testing Library · ESLint 10
