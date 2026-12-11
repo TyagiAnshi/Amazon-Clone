@@ -115,12 +115,19 @@ describe('orders', () => {
     await add(a, [1, 2])
     const res = await a.post('/api/orders').send({ payment: 'cod', address })
     expect(res.status).toBe(201)
-    expect(res.body.order).toMatchObject({ payment: 'cod', items: [{ id: 1, title: 'Apple AirPods Max', qty: 2, price: 59900 }] })
+    expect(res.body.order).toMatchObject({ payment: 'cod', items: [{ id: 1, title: 'Apple AirPods Max', qty: 2, price: 56905, couponPercent: 5 }] })
     expect(res.body.order.id).toMatch(/^OD[0-9A-F]{12}$/)
     expect(await stockOf(1)).toBe(before - 2)
     expect((await a.get('/api/cart')).body.cart).toEqual([])
     expect((await a.get('/api/orders')).body.orders).toHaveLength(1)
-    expect((await a.get(`/api/orders/${res.body.order.id}`)).body.order.items[0].price).toBe(59900)
+    expect((await a.get(`/api/orders/${res.body.order.id}`)).body.order.items[0].price).toBe(56905)
+  })
+
+  it('applies each product\'s coupon at the server, and none when it has none', async () => {
+    const a = await signedIn()
+    await add(a, [2, 1], [3, 1], [4, 1])
+    const { body } = await a.post('/api/orders').send({ payment: 'cod', address })
+    expect(body.order.items.map((i) => [i.id, i.price, i.couponPercent])).toEqual([[2, 22410, 10], [3, 1699, 15], [4, 1499, 0]])
   })
 
   it('keeps the price paid even if the catalogue price changes later', async () => {
@@ -128,7 +135,7 @@ describe('orders', () => {
     await add(a, [1, 1])
     const { body } = await a.post('/api/orders').send({ payment: 'upi', address })
     await Product.updateOne({ id: 1 }, { price: 1 })
-    expect((await a.get(`/api/orders/${body.order.id}`)).body.order.items[0].price).toBe(59900)
+    expect((await a.get(`/api/orders/${body.order.id}`)).body.order.items[0].price).toBe(56905)
   })
 
   it('refuses an empty cart, client-supplied prices, bad addresses and bad payments', async () => {
