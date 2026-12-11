@@ -7,10 +7,10 @@ export const PAYMENTS = ['cod', 'upi', 'card'] // only the choice is recorded; n
 // Most units of one product a single order may hold
 export const maxQty = (product) => Math.min(MAX_PER_PRODUCT, product.stock)
 
-// Sample coupons (DEC-043): a fixed rule applied automatically at checkout. Keep in step with src/data/coupons.js in the
-// frontend, which shows the same price before the order is placed.
-export const couponPercent = ({ id }) => [0, 5, 10, 15][id % 4]
-export const paidPrice = (product) => Math.round(product.price * (1 - couponPercent(product) / 100))
+// Percent off for this order line (DEC-044): the product has a coupon, it has not ended, and this shopper has not
+// used it before. `used` is a Set of product ids.
+export const couponFor = (product, used, now = new Date()) => (product.coupon > 0 && now < new Date(product.couponEnds) && !used.has(product.id) ? product.coupon : 0)
+export const paidPrice = (product, percent) => Math.round(product.price * (1 - percent / 100))
 
 // Body field: a JSON number. URL param: digits only, so "1abc", "1e3" and "0x10" are rejected before any query.
 export const productId = z.number().int().min(1).max(999999999)

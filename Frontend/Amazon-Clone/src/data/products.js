@@ -1071,9 +1071,16 @@ const items = [
   }
 ]
 
+// Sample coupons (DEC-044): the one place the rule lives. The seed copies `coupon` and `couponEnds` into MongoDB and the
+// server charges from there; the shop reads the same fields here. Ends at the close of 31 Jan 2027 (IST).
+const COUPON_ENDS = '2027-01-31T18:29:59.999Z'
+const couponFor = (id) => [0, 5, 10, 15][id % 4]
+
 export const products = items.map(({ path, images, ...p }, i) => ({
   ...p,
   id: i + 1,
+  coupon: couponFor(i + 1),
+  couponEnds: COUPON_ENDS,
   image: `${IMG}/${path}/thumbnail.webp`,
   gallery: Array.from({ length: images }, (_, n) => `${IMG}/${path}/${n + 1}.webp`),
 }))

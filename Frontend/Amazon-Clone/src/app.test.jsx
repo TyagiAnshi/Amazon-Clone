@@ -517,4 +517,16 @@ describe('Coupons page', () => {
     renderAt('/checkout', { signedIn: true, cart: [{ productId: 1, qty: 2 }] })
     expect((await screen.findByText(/^Total:/)).textContent).toContain('1,13,810')
   })
+
+  it('stops showing a coupon once the shopper has used it', async () => {
+    const used = [{ id: 'OD1', date: '2026-12-01T10:00:00.000Z', payment: 'cod', address: {}, items: [{ id: 1, title: 'Apple AirPods Max', qty: 1, price: 56905, couponPercent: 5 }] }]
+    renderAt('/cart', { signedIn: true, cart: [{ productId: 1, qty: 1 }], orders: used })
+    await screen.findByRole('heading', { name: 'Shopping Cart' })
+    expect(screen.queryByText('5% coupon applied')).toBeNull()
+    expect(screen.getAllByText('₹59,900').length).toBeGreaterThan(0)
+    cleanup()
+
+    renderAt('/product/1', { signedIn: true, orders: used })
+    expect(await screen.findByText(/already used this product’s coupon/)).toBeTruthy()
+  })
 })

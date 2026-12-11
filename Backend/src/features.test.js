@@ -33,7 +33,7 @@ afterAll(async () => {
 })
 beforeEach(async () => {
   await Promise.all([User.deleteMany({}), Product.deleteMany({}), Order.deleteMany({}), Review.deleteMany({})])
-  await Product.insertMany(products)
+  await Product.insertMany(products.map((p) => ({ ...p, couponEnds: new Date('2999-01-01') }))) // far future, so these tests never depend on today's date
   await Promise.all([User.init(), Review.init(), Order.init()]) // make sure unique indexes exist before concurrent writes
 })
 
@@ -128,6 +128,25 @@ describe('orders', () => {
     await add(a, [2, 1], [3, 1], [4, 1])
     const { body } = await a.post('/api/orders').send({ payment: 'cod', address })
     expect(body.order.items.map((i) => [i.id, i.price, i.couponPercent])).toEqual([[2, 22410, 10], [3, 1699, 15], [4, 1499, 0]])
+  })
+
+  it('gives a product\'s coupon once per shopper, and a different shopper still gets it', async () => {
+    const a = await signedIn()
+    await add(a, [2, 1])
+    expect((await a.post('/api/orders').send({ payment: 'cod', address })).body.order.items[0]).toMatchObject({ price: 22410, couponPercent: 10 })
+    await add(a, [2, 1], [3, 1])
+    const second = (await a.post('/api/orders').send({ payment: 'cod', address })).body.order.items
+    expect(second.map((i) => [i.id, i.price, i.couponPercent])).toEqual([[2, 24900, 0], [3, 1699, 15]])
+    const b = await signedIn('ben@example.com', 'Ben Rao')
+    await add(b, [2, 1])
+    expect((await b.post('/api/orders').send({ payment: 'cod', address })).body.order.items[0].price).toBe(22410)
+  })
+
+  it('charges the full price once a coupon has ended', async () => {
+    await Product.updateOne({ id: 2 }, { couponEnds: new Date('2020-01-01') })
+    const a = await signedIn()
+    await add(a, [2, 1])
+    expect((await a.post('/api/orders').send({ payment: 'cod', address })).body.order.items[0]).toMatchObject({ price: 24900, couponPercent: 0 })
   })
 
   it('keeps the price paid even if the catalogue price changes later', async () => {

@@ -6,6 +6,8 @@ import RadioGroup from '../components/RadioGroup'
 import { couponPercent, couponPrice, couponProducts } from '../data/coupons'
 import { displayFilters } from '../data/couponFilters'
 import usePageTitle from '../hooks/usePageTitle'
+import { usedCoupons } from '../store/selectors'
+import { useStore } from '../store/useStore'
 import { discountPercent } from '../utils/pricing'
 import { formatPrice } from '../utils/formatPrice'
 import { filterProducts, NO_FILTER } from '../utils/productFilter'
@@ -20,6 +22,7 @@ const pills = [['/grocery', 'Grocery'], ['/c/mobiles', 'Mobiles'], ['/c/electron
 
 export default function Coupons() {
   usePageTitle('Coupons')
+  const used = usedCoupons(useStore().state)
   const [f, setF] = useState(START)
   const set = (patch) => setF((old) => ({ ...old, ...patch }))
   const shown = useMemo(() => filterProducts(couponProducts, f), [f])
@@ -66,7 +69,7 @@ export default function Coupons() {
           <p className="muted" role="status">{shown.length} {shown.length === 1 ? 'result' : 'results'}</p>
           {shown.length ? (
             <div className="grid">
-              {shown.map((p) => <ProductCard key={p.id} {...p} perk={<p className="coupon">You pay <b>{formatPrice(couponPrice(p))}</b> with {couponPercent(p)}% coupon</p>} />)}
+              {shown.map((p) => <ProductCard key={p.id} {...p} perk={used.has(p.id) ? <p className="coupon">Coupon already used</p> : <p className="coupon">You pay <b>{formatPrice(couponPrice(p))}</b> with {couponPercent(p)}% coupon</p>} />)}
             </div>
           ) : <p>No coupons match these filters.</p>}
         </section>

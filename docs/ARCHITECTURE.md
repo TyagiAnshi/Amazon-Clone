@@ -44,7 +44,7 @@ Source root: `Frontend/Amazon-Clone/src/`
 | `/c/:slug` | `Collection` | Section page from `src/data/navigation.js` (DEC-024). A section with `to` (Grocery, Coupons, Amazon Pay, Customer Service) redirects to its own page (DEC-042) |
 | `/amazon-pay` | `AmazonPay` | Look-alike hub from `src/data/amazonPay.js`. No wallet exists: every tile shows "isn’t available in the demo yet" (DEC-040) |
 | `/customer-service` | `CustomerService` | Greeting, latest order card, the user's orders in tabs with Load more, searchable help topics from `src/data/help.js`. Needs no sign-in to open; order parts ask to sign in (DEC-040) |
-| `/coupons` | `Coupons` | Products with a sample coupon (`src/data/coupons.js`), a left filter sidebar (department, reviews, price and discount sliders work; the pasted gift-card groups from `src/data/couponFilters.js` are shown disabled), filters in `src/utils/productFilter.js` (DEC-041). The coupon is charged at checkout by the server (`Backend/src/rules.js`, DEC-043) |
+| `/coupons` | `Coupons` | Products with a sample coupon (`src/data/coupons.js`), a left filter sidebar (department, reviews, price and discount sliders work; the pasted gift-card groups from `src/data/couponFilters.js` are shown disabled), filters in `src/utils/productFilter.js` (DEC-041). The coupon (`coupon`, `couponEnds` in the catalogue) is charged at checkout by the server, once per shopper per product until it ends (`Backend/src/rules.js`, DEC-043, DEC-044) |
 | `/grocery` | `Grocery` | Category tree, tiles, banner and rows; category (`?type=`), reviews, price, discount and coupon filters work, other groups are disabled (DEC-042) |
 | `/cart` | `Cart` | Lines, quantity, remove, subtotal, checkout link |
 | `/wishlist` | `Wishlist` | Saved products |

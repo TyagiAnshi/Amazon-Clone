@@ -4,6 +4,36 @@ Newest first. One entry per task.
 
 ---
 
+## [2026-12-12] TASK-015 — Coupon rule in one place, with an end date and one use per shopper
+
+### Summary
+Closes the two risks from TASK-014. Frontend 56 tests pass; backend 41 of 43 (the 2 failures are old product-count tests fixed on the `backend` branch); lint and build clean.
+
+### What was done
+- `data/products.js`: `coupon` and `couponEnds` per product. `models/Product.js`: the two fields. Seed copies them (no seed change needed).
+- `rules.js`: `couponFor(product, used)` and `paidPrice(product, percent)`. `routes/orders.js`: `couponsUsed` from past orders.
+- Frontend: `data/coupons.js`, `store/selectors.js` (`usedCoupons`, lines carry `off` and `pay`), `CartLine`, `Checkout`, `Product`, `Coupons`, `test/fakeApi.js`, `test/setup.js` (fixed clock), `vite.config.js`.
+- Tests: ended coupon, second order, other shopper, cart and product page after use, catalogue fields. DEC-044.
+
+### How it was done
+```mermaid
+flowchart LR
+  C[(products.js coupon + couponEnds)] -->|npm run seed| DB[(MongoDB products)]
+  C --> Shop[Shop prices]
+  O[(Past orders: couponPercent > 0)] --> U[used set]
+  DB --> S[POST /api/orders couponFor]
+  U --> S
+  O --> Shop
+  S -->|price paid + couponPercent| O
+```
+
+### Risks
+- Re-seed Atlas, or the server gives no coupons.
+- Narrow race for two simultaneous orders; the shop sees only 50 orders.
+- The end date is an assumption.
+
+---
+
 ## [2026-12-12] TASK-014 — Coupons applied at checkout
 
 ### Summary

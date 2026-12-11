@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { getReviews, ratingBreakdown, ratingCount } from '../data/reviews'
-import { couponPercent, couponPrice, couponProducts } from '../data/coupons'
+import { couponLive, couponPercent, couponPrice, couponProducts } from '../data/coupons'
 import { products } from '../data/products'
 import { formatPrice } from './formatPrice'
 import { discountPercent, maxQty } from './pricing'
@@ -99,5 +99,22 @@ describe('coupons and product filters', () => {
     expect(filterProducts(products, { ...NO_FILTER, minPrice: 90000 }).every((p) => p.price >= 90000)).toBe(true)
     expect(filterProducts(products, { ...NO_FILTER, minDiscount: 101 })).toHaveLength(0)
     expect(filterProducts(products, { ...NO_FILTER, category: 'Laptops', maxPrice: 1 })).toHaveLength(0)
+  })
+})
+
+describe('coupon rules', () => {
+  const p = { id: 2, price: 1000, coupon: 10, couponEnds: '2027-01-31T18:29:59.999Z' }
+  it('applies before the end date, once per product, and not after the end', () => {
+    expect(couponPercent(p)).toBe(10)
+    expect(couponPrice(p)).toBe(900)
+    expect(couponPercent(p, new Set([2]))).toBe(0)
+    expect(couponPrice(p, new Set([2]))).toBe(1000)
+    expect(couponLive(p, Date.parse('2027-02-01T00:00:00Z'))).toBe(false)
+  })
+  it('the catalogue gives every product a valid coupon and end date', () => {
+    for (const x of products) {
+      expect([0, 5, 10, 15]).toContain(x.coupon)
+      expect(Number.isNaN(Date.parse(x.couponEnds))).toBe(false)
+    }
   })
 })
