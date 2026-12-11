@@ -4,9 +4,13 @@ import Notice from './components/Notice'
 import RequireAuth from './components/RequireAuth'
 import WaitForSession from './components/WaitForSession'
 import Account from './pages/Account'
+import AmazonPay from './pages/AmazonPay'
 import Cart from './pages/Cart'
 import Checkout from './pages/Checkout'
 import Collection from './pages/Collection'
+import Coupons from './pages/Coupons'
+import CustomerService from './pages/CustomerService'
+import Grocery from './pages/Grocery'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import OrderDetail from './pages/OrderDetail'
@@ -26,6 +30,9 @@ export const routes = [
       { path: 'product/:id', element: <Product /> },
       { path: 'search', element: <Search /> },
       { path: 'c/:slug', element: <Collection /> },
+      { path: 'amazon-pay', element: <AmazonPay /> },
+      { path: 'coupons', element: <Coupons /> },
+      { path: 'grocery', element: <Grocery /> },
       {
         // these pages depend on who is signed in, so they wait for the server's answer first
         element: <WaitForSession />,
@@ -35,6 +42,7 @@ export const routes = [
           { path: 'login', element: <Login /> },
           { path: 'register', element: <Register /> },
           { path: 'account', element: <Account /> },
+          { path: 'customer-service', element: <CustomerService /> },
           {
             element: <RequireAuth />,
             children: [

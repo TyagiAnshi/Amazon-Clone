@@ -1,11 +1,15 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { couponProducts } from './data/coupons'
+import { products } from './data/products'
 import { routes } from './router'
 import StoreProvider from './store/StoreProvider'
 import { installFakeApi } from './test/fakeApi'
 
 const asha = { name: 'Asha Rao', email: 'asha@example.com' }
+const address = { fullName: 'Asha Rao', phone: '9876543210', pincode: '110001', line1: '1 Main Road', city: 'Delhi', state: 'Delhi' }
+const anOrder = (n) => ({ id: `OD${n}`, date: '2026-12-10T10:00:00.000Z', payment: 'cod', address, items: [{ id: 15, qty: 1, price: 599 }] })
 let server
 
 // `signedIn` starts the fake server with Asha signed in; other options seed her data
@@ -54,7 +58,7 @@ describe('cart', () => {
 
     click('Go to Cart', 'link')
     await screen.findByRole('heading', { name: 'Shopping Cart' })
-    expect(screen.getAllByText('₹59,900').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('₹56,905').length).toBeGreaterThan(0)
   })
 
   it('changes quantity, updates the subtotal and removes the last item', async () => {
@@ -63,7 +67,7 @@ describe('cart', () => {
 
     click('Increase quantity of Apple AirPods Max')
     await headerCart(2)
-    expect(screen.getAllByText('₹1,19,800').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('₹1,13,810').length).toBeGreaterThan(0)
 
     click('Decrease quantity of Apple AirPods Max')
     await headerCart(1)
@@ -231,7 +235,7 @@ describe('accounts and checkout', () => {
     await screen.findByRole('heading', { name: /^Order # OD/ })
     expect(screen.getByRole('status').textContent).toContain('Order placed')
     expect(screen.getByText('Cash on Delivery')).toBeTruthy()
-    expect(screen.getByText('₹1,198')).toBeTruthy() // 2 x 599
+    expect(screen.getByText('₹1,018')).toBeTruthy() // 2 x 509 (599 less the 15% coupon)
     await headerCart(0)
 
     router.navigate('/orders')
@@ -278,16 +282,73 @@ describe('wish list and navigation', () => {
   it('opens real listings from the navigation bar and handles unknown or empty sections', async () => {
     renderAt('/c/deals')
     await screen.findByRole('heading', { name: 'Today’s Deals' })
-    expect(screen.getAllByRole('article').length).toBe(16)
+    expect(screen.getAllByRole('article').length).toBe(products.length)
     cleanup()
 
-    renderAt('/c/grocery')
-    expect(await screen.findByRole('heading', { name: 'Grocery' })).toBeTruthy()
-    expect(screen.getByText(/isn’t available in the demo/)).toBeTruthy()
+    const router = renderAt('/c/coupons')
+    expect(await screen.findByRole('heading', { name: 'Coupons' })).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/coupons')
     cleanup()
 
     renderAt('/c/<script>')
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeTruthy()
+  })
+
+  it('shows the cart sidebar on shopping pages, but not on cart, checkout or sign-in pages', async () => {
+    const withCart = { signedIn: true, cart: [{ productId: 15, qty: 1 }] }
+    for (const path of ['/', '/c/mobiles', '/search']) {
+      renderAt(path, withCart)
+      expect(await screen.findByRole('complementary', { name: 'Your cart' })).toBeTruthy()
+      cleanup()
+    }
+    for (const path of ['/cart', '/checkout']) {
+      renderAt(path, withCart)
+      await screen.findByRole('heading', { level: 1 })
+      expect(screen.queryByRole('complementary', { name: 'Your cart' })).toBeNull()
+      cleanup()
+    }
+  })
+
+  it('has no Gift Cards or Prime tab, and the Mobiles page lists smartphones', async () => {
+    renderAt('/c/mobiles')
+    await screen.findByRole('heading', { name: 'Mobiles' })
+    expect(screen.queryByRole('link', { name: 'Gift Cards' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Prime' })).toBeNull()
+    expect(screen.getAllByRole('link', { name: 'iPhone 13 Pro' }).length).toBeGreaterThan(0)
+  })
+
+  it('shows the Grocery page with the category tree and working filters, and ignores an unknown category', async () => {
+    const groceries = products.filter((p) => p.category === 'Groceries')
+    const dairy = groceries.filter((p) => p.subcategory === 'dairy-eggs')
+    const router = renderAt('/grocery')
+    await screen.findByRole('heading', { name: 'Grocery & Gourmet Foods', level: 1 })
+    expect(screen.getByRole('heading', { name: 'Shop by category' })).toBeTruthy()
+
+    click('Dairy, Eggs & Plant-Based Alternatives', 'link')
+    await waitFor(() => expect(router.state.location.search).toBe('?type=dairy-eggs'))
+    expect(screen.getAllByRole('article')).toHaveLength(dairy.length)
+    expect(screen.getAllByRole('link', { name: 'Milk' }).length).toBeGreaterThan(0)
+
+    click('Under ₹100', 'radio')
+    const cheap = dairy.filter((p) => p.price <= 99)
+    await waitFor(() => expect(screen.queryAllByRole('article')).toHaveLength(cheap.length))
+    cleanup()
+
+    renderAt('/grocery?type=<script>')
+    await screen.findByRole('heading', { name: 'Shop by category' })
+  })
+
+  it('sends the old /c/grocery link to the Grocery page', async () => {
+    const router = renderAt('/c/grocery')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/grocery'))
+  })
+
+  it('asks a signed-out visitor to sign in before adding a grocery item to the cart', async () => {
+    const milk = products.find((p) => p.title === 'Milk')
+    const router = renderAt(`/product/${milk.id}`)
+    await screen.findByRole('heading', { name: 'Milk' })
+    click('Add to cart')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
   })
 
   it('shows not-found for unknown products and pages', async () => {
@@ -350,5 +411,122 @@ describe('product reviews', () => {
     server.failNext('GET', /reviews$/, 500, 'SERVER_ERROR', 'x')
     openAt('/product/1')
     expect(await screen.findByText(/could not be loaded/)).toBeTruthy()
+  })
+})
+
+describe('Amazon Pay and Customer Service', () => {
+  it('links both pages from the navigation bar', async () => {
+    renderAt('/')
+    expect((await screen.findByRole('link', { name: 'Amazon Pay' })).getAttribute('href')).toBe('/amazon-pay')
+    expect(screen.getByRole('link', { name: 'Customer Service' }).getAttribute('href')).toBe('/customer-service')
+  })
+
+  it('shows the Amazon Pay hub and says plainly that a service is not available', async () => {
+    renderAt('/amazon-pay')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Amazon Pay' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Bill Payments' })).toBeTruthy()
+    expect(screen.getByText('₹0')).toBeTruthy()
+    expect(screen.queryByRole('status')).toBeNull()
+    click('Flights')
+    expect(screen.getByRole('status').textContent).toBe('Flights isn’t available in the demo yet.')
+  })
+
+  it('greets the user, lists their orders with Load more, and filters help topics', async () => {
+    renderAt('/customer-service', { signedIn: true, orders: [1, 2, 3, 4, 5].map(anOrder) })
+    expect(await screen.findByRole('heading', { name: 'Hi, Asha' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Track your package' }).getAttribute('href')).toBe('/orders/OD1')
+    // one tile in "Get help with your order" plus the first four in the Orders tab
+    expect(screen.getAllByRole('link', { name: /Ordered on/ })).toHaveLength(5)
+    click('Load more ›')
+    expect(screen.getAllByRole('link', { name: /Ordered on/ })).toHaveLength(6)
+    expect(screen.queryByRole('button', { name: 'Load more ›' })).toBeNull()
+
+    click('Subscriptions', 'tab')
+    expect(screen.getByText('Nothing here yet.')).toBeTruthy()
+
+    expect(document.querySelectorAll('details')).toHaveLength(8)
+    fill('Search our help content', 'refund')
+    expect(document.querySelectorAll('details')).toHaveLength(1)
+    expect(screen.getByText(/nothing to refund/)).toBeTruthy()
+    fill('Search our help content', 'zzz')
+    expect(screen.getByText(/No help topics match “zzz”/)).toBeTruthy()
+  })
+
+  it('asks a signed-out visitor to sign in to see orders', async () => {
+    renderAt('/customer-service')
+    expect(await screen.findByRole('heading', { name: 'Hi, there' })).toBeTruthy()
+    expect(screen.getAllByRole('link', { name: 'Sign in' })).toHaveLength(2)
+  })
+})
+
+describe('Coupons page', () => {
+  it('lists products with a coupon price and links from the navigation bar', async () => {
+    renderAt('/')
+    expect((await screen.findByRole('link', { name: 'Coupons' })).getAttribute('href')).toBe('/coupons')
+    cleanup()
+
+    renderAt('/coupons')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Coupons' })).toBeTruthy()
+    expect(screen.getAllByRole('article')).toHaveLength(couponProducts.length)
+    expect(screen.getAllByText(/with \d+% coupon/)).toHaveLength(couponProducts.length)
+    expect(screen.getByRole('status').textContent).toBe(`${couponProducts.length} results`)
+  })
+
+  it('narrows results with department, reviews and sliders, and clears the filters', async () => {
+    renderAt('/coupons')
+    await screen.findByRole('heading', { level: 1, name: 'Coupons' })
+    const count = () => screen.getByRole('status').textContent
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Smartphones' }))
+    const smartphones = couponProducts.filter((p) => p.category === 'Smartphones').length
+    expect(count()).toBe(`${smartphones} ${smartphones === 1 ? 'result' : 'results'}`)
+    expect(screen.getByText('Smartphones', { selector: '.chip' })).toBeTruthy()
+
+    fireEvent.change(screen.getByLabelText('Minimum discount'), { target: { value: '100' } })
+    expect(count()).toBe('0 results')
+    expect(screen.getByText('No coupons match these filters.')).toBeTruthy()
+
+    click('Clear Filters')
+    expect(count()).toBe(`${couponProducts.length} results`)
+    expect(screen.queryByText('Filtered by')).toBeNull()
+
+    fireEvent.change(screen.getByLabelText('Maximum price'), { target: { value: '100' } })
+    expect(screen.getAllByRole('article').length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('article').length).toBeLessThan(couponProducts.length)
+  })
+
+  it('shows the filter groups that are not connected to data as disabled', async () => {
+    renderAt('/coupons')
+    await screen.findByRole('heading', { level: 1, name: 'Coupons' })
+    expect(screen.getByText('Recipient')).toBeTruthy()
+    expect(screen.getByRole('checkbox', { name: 'Diwali' }).disabled).toBe(true)
+    expect(screen.getByText(/not connected to products in the demo/)).toBeTruthy()
+  })
+
+  it('says on the product page that the coupon is applied at checkout', async () => {
+    renderAt('/product/1')
+    expect(await screen.findByText(/5% off is applied at checkout. You pay ₹56,905/)).toBeTruthy()
+  })
+
+  it('charges the coupon price in the cart and at checkout', async () => {
+    renderAt('/cart', { signedIn: true, cart: [{ productId: 1, qty: 2 }] })
+    expect(await screen.findByText('5% coupon applied')).toBeTruthy()
+    expect(screen.getAllByText(/Subtotal \(2 items\)/)[0].textContent).toContain('1,13,810')
+    cleanup()
+
+    renderAt('/checkout', { signedIn: true, cart: [{ productId: 1, qty: 2 }] })
+    expect((await screen.findByText(/^Total:/)).textContent).toContain('1,13,810')
+  })
+
+  it('stops showing a coupon once the shopper has used it', async () => {
+    const used = [{ id: 'OD1', date: '2026-12-01T10:00:00.000Z', payment: 'cod', address: {}, items: [{ id: 1, title: 'Apple AirPods Max', qty: 1, price: 56905, couponPercent: 5 }] }]
+    renderAt('/cart', { signedIn: true, cart: [{ productId: 1, qty: 1 }], orders: used })
+    await screen.findByRole('heading', { name: 'Shopping Cart' })
+    expect(screen.queryByText('5% coupon applied')).toBeNull()
+    expect(screen.getAllByText('₹59,900').length).toBeGreaterThan(0)
+    cleanup()
+
+    renderAt('/product/1', { signedIn: true, orders: used })
+    expect(await screen.findByText(/already used this product’s coupon/)).toBeTruthy()
   })
 })

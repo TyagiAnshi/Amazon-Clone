@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom'
+import { Navigate, useParams } from 'react-router-dom'
 import Notice from '../components/Notice'
 import ProductGrid from '../components/ProductGrid'
 import { sections } from '../data/navigation'
@@ -10,6 +10,7 @@ export default function Collection() {
   usePageTitle(section?.label ?? 'Page not found')
 
   if (!section) return <Notice title="Page not found" message="The page you’re looking for doesn’t exist." />
+  if (section.to) return <Navigate to={section.to} replace /> // old /c/ links still work
   const items = section.list?.() ?? []
   if (!items.length) return <Notice title={section.label} message="This section isn’t available in the demo yet." cta="Back to home" />
 

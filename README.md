@@ -5,7 +5,7 @@ An Amazon.in-style online store built as a learning project. React frontend, Exp
 > Not affiliated with Amazon. No real payments are taken; checkout only records the chosen method.
 
 ## Features
-- Browse, search and filter 16 products; product pages with a buy box and "frequently bought together"
+- Browse and search 65 products (phones, laptops, tablets, accessories, groceries and more), with a Grocery page with an 18-category tree and filters, a cart sidebar, a Coupons page with working filters (sample coupons are applied at checkout until 31 Jan 2027, once per product per shopper), an Amazon Pay hub page (display only) and a Customer Service page with your orders and searchable help topics; product pages with a buy box and "frequently bought together"
 - Register, sign in and sign out (password hashed with argon2, session in an httpOnly cookie)
 - Cart, wish list and "Buy now" stored on the server per user
 - Checkout that creates an order; the server prices it from its own data and reduces stock atomically
@@ -45,7 +45,7 @@ You need Node.js (developed on v26) and MongoDB running locally.
 ```bash
 cp .env.example .env        # then fill in the values below
 npm install
-npm run seed                # loads the 16 products
+npm run seed                # loads all 65 products
 npm run dev                 # API on http://localhost:4000
 ```
 `.env` values:
@@ -89,7 +89,7 @@ The frontend and `/api` must share one origin, because the session cookie is `sa
 1. **Atlas:** create a cluster and a database user, allow the API host in Network Access, copy the connection string. Seed once from your machine, passing the string inline so it is not saved: `MONGODB_URI="<string>" npm run seed` (in `Backend/`).
 2. **Render** (Web Service, root directory `Backend`, build `npm install`, start `npm start`). Environment variables:
    `MONGODB_URI`, a new `JWT_SECRET` (32+ characters), `CLIENT_ORIGIN` (your final Vercel URL), `NODE_ENV=production` (secure cookies) and `TRUST_PROXY=1`. Start at 1: it cannot be tricked by a fake `X-Forwarded-For`, at worst everyone shares one limit. Raise to 2 only if check 5 below shows that.
-3. **Vercel** (root directory `Frontend/Amazon-Clone`). Add `Frontend/Amazon-Clone/vercel.json` with your real API URL:
+3. **Vercel** (root directory `Frontend/Amazon-Clone`). `Frontend/Amazon-Clone/vercel.json` already points at the deployed API; change the URL there if yours differs:
 ```json
 {
   "rewrites": [

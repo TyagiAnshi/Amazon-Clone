@@ -13,6 +13,182 @@ Newest first. Never delete a record. Mark old ones `Superseded by DEC-###` inste
 
 ---
 
+## DEC-044 — Coupons: one source in the catalogue, an end date and one use per shopper
+- **Date:** 2026-12-12
+- **Status:** Accepted (owner chose once per shopper per product, one shared end date)
+- **Related task:** TASK-015
+- **Supersedes:** the `id % 4` rule in `Backend/src/rules.js` and `src/data/coupons.js` from DEC-043. Related: DEC-035.
+
+### Decision
+- **One source.** `coupon` (0, 5, 10 or 15) and `couponEnds` are fields of each product in `Frontend/Amazon-Clone/src/data/products.js`. `npm run seed` copies them into MongoDB (new fields on `models/Product.js`). The server reads the database; the shop reads the file. The rule is written once, in the catalogue.
+- **Expiry.** One shared date, `COUPON_ENDS` = 2027-01-31 23:59:59 IST (assumed; change it in one place). After it, `couponFor` in `rules.js` returns 0 and the shop hides the coupon.
+- **One use per shopper per product.** At order time `couponsUsed` in `routes/orders.js` reads the shopper's past orders (items with `couponPercent > 0`). A product already used is charged in full. The coupon covers every unit of that line in the order.
+- **Shop mirrors the decision.** `usedCoupons` in `store/selectors.js` reads the loaded orders; the cart, checkout, product page and Coupons page show "already used" instead of a price the server will not charge.
+- **Tests use a fixed clock** (`src/test/setup.js` fakes only `Date`; backend tests set a far-future end date), so they do not break when the coupons end.
+
+### Alternatives considered
+- Keep two copies of the rule and test them.
+- A total cap on uses (needs an atomic counter that is restored when an order fails).
+- Per-product end dates.
+
+### Consequences
+- **Re-seed Atlas** (`npm run seed`) so products get `coupon` and `couponEnds`. Until then the server gives no coupons, and the shop would show prices the server will not charge.
+- Two orders placed at the very same moment could both get a coupon, because usage is read before the order is saved. The cart claim makes this narrow; a unique usage record would close it.
+- The shop only sees the latest 50 orders, so for a shopper with more, an old used coupon may still show. The server still charges correctly.
+
+---
+
+## DEC-043 — Coupons applied automatically at checkout, rule in code
+- **Date:** 2026-12-12
+- **Status:** Accepted (owner approved the plan: automatic, rule in code)
+- **Related task:** TASK-014
+- **Supersedes:** the "display only" part of DEC-041. The fixed rule and the "no limits" consequence are superseded by DEC-044. Related: DEC-035 (server prices orders).
+
+### Decision
+- **The server applies the coupon.** `couponPercent` and `paidPrice` in `Backend/src/rules.js` (same `id % 4` rule, 0, 5, 10 or 15 percent, rounded to whole rupees). `POST /api/orders` in `routes/orders.js` charges `paidPrice` and ignores any client price.
+- **The order records it.** `Order.items[].price` is now the price paid, and a new `items[].couponPercent` says which coupon was used. Older orders have no such field and are shown as 0.
+- **The frontend shows the same number.** `couponPrice` in `src/data/coupons.js` feeds the cart subtotal (`store/selectors.js`), `CartLine`, `Checkout`, the product-page note and the order detail line.
+- **Automatic.** No clipping or codes: any item with a coupon is always discounted.
+
+### Alternatives considered
+- Clip-then-apply coupons stored per user (a new collection and endpoints).
+- A `Coupon` collection with expiry (a model, seed step and admin data).
+
+### Consequences
+- The two copies of the rule (backend and frontend) must stay equal. Tests on both sides pin the prices. A shared source would need a new decision.
+- No expiry, usage limit or stacking: every shopper always gets the coupon.
+- No re-seed needed. Existing orders keep their old prices.
+
+---
+
+## DEC-042 — Grocery page redesign: own route, 18-category tree, mixed working and display-only filters
+- **Date:** 2026-12-12
+- **Status:** Accepted (owner chose each option when asked)
+- **Related task:** TASK-013
+- **Supersedes:** part of DEC-038 (the six subcategory tabs and `SubTabs`). The `subcategory` field and API filter stay.
+- **Related:** DEC-041 (shared filter layout), DEC-035
+
+### Decision
+- **Page** `/grocery` (`src/pages/Grocery.jsx`), laid out like the owner's Amazon screenshot: deals menu, left sidebar with the category tree, round category tiles, a banner, then a "Shop by category" section of product rows. `/c/grocery` now redirects to it (`Collection` redirects any section that has `to`).
+- **Categories:** the 18 names from the owner's pasted tree, plus one extra, "Household & pets", for the non-food items. All 27 products were re-mapped to these slugs in `src/data/products.js` (`subcategory`). Slugs live in `src/data/grocery.js`; `?type=` selects one, an unknown value falls back to all.
+- **Working filters:** Category, Customer Reviews, Price buckets, Discount thresholds, Coupons. They use `filterProducts` (now with `subcategory` and `coupon`).
+- **Display only (disabled, with a note):** the other pasted groups (Brands, Diet Type, Seller, Cuisine and so on), via `DisabledFilters`. Our products have no such data.
+- **Own artwork:** banner and tiles use our product photos and emoji, not Amazon images. Tile row has only Deals and Coupons, because only those pages exist.
+- **Shared parts:** `RadioGroup` and `DisabledFilters` are also used by the Coupons page.
+- **Deleted:** `SubTabs.jsx`, `groceryTabs` and the grocery `list`/`tabs` in `navigation.js`.
+
+### Alternatives considered
+- Keep the six tabs and add the tree as extra UI.
+- Add about 100 products so every category is filled.
+- Make every pasted filter work (needs brand, diet, seller data per product).
+
+### Consequences
+- Categories with no product show no row; choosing one says "No products yet".
+- **Atlas must be re-seeded** (`npm run seed`) because `subcategory` values changed. The backend subcategory test on the `backend` branch must expect the new slugs (dairy-eggs is Eggs and Milk; Ice Cream is in `frozen`).
+
+---
+
+## DEC-041 — Coupons page: display-only coupons, filters on the left
+- **Date:** 2026-12-12
+- **Status:** Accepted (owner chose each option when asked)
+- **Related task:** TASK-012
+- **Related:** DEC-035 (the server prices orders), DEC-040
+
+### Decision
+- **Page** `/coupons` (`src/pages/Coupons.jsx`), linked from the nav bar. Layout follows the owner's screenshot: deals menu, section pills, filter sidebar on the **left** (the owner wrote "right" but chose left when asked, since the cart strip already uses the right edge), product grid.
+- **Coupons are display only.** `src/data/coupons.js` gives a sample coupon by a fixed rule (`id % 4` picks 0, 5, 10 or 15 percent; 0 means no coupon), so about three in four products have one. The page shows "You pay X with N% coupon". **Checkout never applies a coupon**; the product page says so. The server still prices every order from its own data (DEC-035).
+- **Working filters:** Department (category), Customer Reviews (4 stars and up), Price (two range sliders), Discount (minimum percent). They are one pure function, `filterProducts` in `src/utils/productFilter.js`, tested on its own. "Filtered by" chips and "Clear Filters" appear when a filter is active.
+- **Not connected, shown disabled:** the 14 groups from the owner's pasted Amazon Gift Cards list (Brands, Recipient, Occasion, Seller, Language, and so on) in `src/data/couponFilters.js`. Our products have no such attributes. The sidebar says they are not connected. Repeated names in the paste were listed once.
+- **Menu and pills:** only links that work (Today's Deals, Coupons; Grocery, Mobiles, Electronics, Bestsellers, Coupons). Gift Cards and Prime stay removed (DEC-039).
+
+### Alternatives considered
+- Real coupons applied by the server at checkout (new pricing rule and order fields).
+- Gift-card products so the pasted groups work (a new catalogue category, much more data).
+- Only filters that work, or full look with dead tabs.
+
+### Consequences
+- No backend or database change; nothing to re-seed.
+- A shopper can see a coupon price that checkout will not honour. The labels say so, and a real coupon system would need a new decision.
+- The price slider range is linear from the cheapest to the dearest coupon product, so it is coarse for low prices.
+
+---
+
+## DEC-040 — Amazon Pay hub is display only; Customer Service uses real orders
+- **Date:** 2026-12-12
+- **Status:** Accepted (owner chose these options)
+- **Related task:** TASK-011
+- **Related:** DEC-023 (no payment data), DEC-024 (navigation)
+
+### Decision
+- **Amazon Pay** (`/amazon-pay`, `src/pages/AmazonPay.jsx`, `src/data/amazonPay.js`) copies the layout of the reference page: balance card (always ₹0), tile sections and four promo banners. There is **no wallet, no backend and no stored data**. Every tile and shortcut is a button that shows "<name> isn’t available in the demo yet." in a status message. This keeps DEC-023 (no payment details collected).
+- **Icons** are plain emoji and the heading is plain text, not Amazon's logos or artwork.
+- **Customer Service** (`/customer-service`, `src/pages/CustomerService.jsx`, `src/data/help.js`) shows: a greeting, the user's latest order with links to its page, the user's orders as tiles in the Orders tab (4 at a time, "Load more"), 8 help topics that expand in place (native `<details>`), and a search box that filters them as you type. The other tabs show "Nothing here yet." Orders come from the store (already loaded from the API), so there is no new endpoint. A signed-out visitor sees the page with Sign-in links where orders would be.
+- **Help text is written to describe this demo** (for example "No payment is taken in this demo, so there is nothing to refund"), not the real Amazon.
+- The nav bar links both pages directly: `sections` entries may carry `to`, and `Navbar` uses it.
+- The "Managing Prime", Devices and Digital Content tiles from the reference were left out; the three tiles shown all lead to a page that exists.
+
+### Alternatives considered
+- A simulated wallet with balance, add money and transactions (new model and endpoints; larger and closer to real payments).
+- Static sample order tiles (no link to the user's real orders).
+- Help topics as links to other pages, or display only.
+
+### Consequences
+- Amazon Pay has no behaviour to break, but also nothing real to use.
+- Order status ("Refund complete") does not exist in the data, so the order card shows the arrival date instead.
+- Later, a real wallet would need its own decision record.
+
+---
+
+## DEC-039 — Fewer nav tabs, 22 more devices, cart sidebar on every shopping page
+- **Date:** 2026-12-12
+- **Status:** Accepted (owner requested it and chose the options below)
+- **Related task:** TASK-010
+- **Related:** DEC-024 (navigation), DEC-038 (catalogue growth)
+
+### Decision
+1. **Gift Cards and Prime** are removed from `sections` in `src/data/navigation.js`. Their URLs (`/c/gift-cards`, `/c/prime`) now show "Page not found".
+2. **22 devices** from dummyjson.com are appended to the catalogue (ids 44-65): 16 smartphones (new category `Smartphones`), 4 laptops and 2 tablets. Two dummyjson items already in the catalogue were skipped. The Mobiles page now lists Smartphones, Mobile Accessories and Tablets; Electronics adds Laptops.
+   - **Prices (Assumed):** dummyjson dollars x 85, rounded to the nearest 100 minus 1 (for example 16999). M.R.P. from dummyjson's discount, at least 5% above the price.
+3. **Cart sidebar** (`CartSidebar`) moves from the product page into the shared layout in `App.jsx`, on the **right** like the reference screenshot (the owner's text said "left", the owner chose right when asked). It shows on every shopping page and hides itself on `/cart`, `/checkout`, `/login`, `/register`, when the cart is empty, and below 1100 px width (existing rule).
+
+### Alternatives considered
+- Sidebar on the left (declined by the owner after the screenshot showed the right).
+- Sidebar on product pages only (as before).
+- Adding the 9 remaining dummyjson mobile accessories (not requested).
+
+### Consequences
+- Production needs a re-seed again (`npm run seed` against Atlas) so the new ids exist in the database.
+- Every page now sits in a flex row (`.page`); a page that needs full width gets slightly less room while the sidebar is visible.
+- Bestsellers, Deals, search and home lists grow with the catalogue.
+
+---
+
+## DEC-038 — Grocery lives in the same catalogue, with a subcategory
+- **Date:** 2026-12-12
+- **Status:** Accepted (owner chose this option, all 27 items and subcategory tabs)
+- **Related task:** TASK-009
+
+### Context
+The nav link "Grocery" opened a "not available in the demo" page. The owner asked for a Grocery page with UI and backend.
+
+### Decision
+- 27 grocery items from dummyjson.com (the source of the existing sample data) are appended to `Frontend/Amazon-Clone/src/data/products.js` as ids 17-43, category `Groceries`, with a `subcategory` (`fruit-vegetables`, `dairy-eggs`, `meat-fish`, `pantry`, `drinks`, `household-pets`). Cart, checkout, orders, stock and reviews therefore work unchanged.
+- **Prices (Assumed):** dummyjson dollars x 30, rounded to whole rupees. The M.R.P. is the larger of dummyjson's discount applied and 5% above the price, so every item shows a discount (an existing catalogue test requires M.R.P. > price). Other fields (warranty text, shipping, return policy) are copied as they are, so some say things like "3 year warranty" on fruit. This is sample data, like DEC-005 and DEC-016.
+- **Subcategory grouping (Assumed):** chosen by Claude. Protein powder is under Pantry, Nescafe under Drinks, pet food and tissue box under Household & pets.
+- **Backend:** optional indexed `subcategory` on `Product`; `GET /api/products?subcategory=` filters like `category`, so an unknown value returns an empty list and a value over 40 characters returns 400.
+- **Frontend:** `Collection` renders `SubTabs` for a section that has `tabs`. The tab is `?type=slug` in the URL; an unknown `?type=` shows All.
+
+### Alternatives considered
+- A separate Grocery model with its own cart and checkout rules (much more code, two kinds of cart line).
+- Using the dummyjson prices unchanged in dollars (wrong currency).
+
+### Consequences
+- Groceries also show in Today's Deals, Bestsellers, search and the home page "Popular products", because those use the whole catalogue. Electronics and Mobiles are unaffected.
+- **Production needs a re-seed:** the catalogue is a static file in the frontend and a copy in MongoDB. After deploying, run `npm run seed` against Atlas, or the cart would reject the new ids.
+- Product ids are the array position, so new items must only ever be appended.
+
+---
+
 ## DEC-037 — Production: the frontend host forwards `/api` to the API; proxy count is configurable
 - **Date:** 2026-12-12
 - **Status:** Accepted (owner asked to fix the deployment gaps after the options were listed)
@@ -25,7 +201,7 @@ Sign-in uses a `sameSite=lax` cookie and the client calls the relative path `/ap
 1. **Same origin through a host rewrite** (Vercel `rewrites` or a Netlify `_redirects` 200 rule) that forwards `/api/*` to the API. No change to the cookie or the client. The steps are in the root `README.md` ("Deploying").
 2. **`TRUST_PROXY`** (integer 0 to 5, default 0) in `Backend/src/config.js`, applied with `app.set('trust proxy', ...)` in `Backend/src/app.js`. A number, never `true`, because `true` lets a client fake its IP through `X-Forwarded-For`. For Vercel rewrite to Render, **start at 1** (fail-safe: cannot be spoofed, worst case users share one limit) and raise to 2 only if the live check shows the limit is shared. The hop count cannot be known from the docs (Vercel overwrites `X-Forwarded-For`, Render appends to it; behaviour for rewrites to an external origin is not documented), so it is decided by a test on the live site (root README, check 5).
 4. A blank `PORT=` or `TRUST_PROXY=` in `.env` (as copied from `.env.example`) now counts as unset, so the defaults apply instead of failing start-up.
-3. No `vercel.json` is committed, because its `destination` needs the real API URL, which does not exist yet.
+3. `Frontend/Amazon-Clone/vercel.json` holds the rewrite to the deployed API (`https://amazon-clone-uo0j.onrender.com`, added 2026-12-12 after the Render deploy) and the fallback to `index.html` for react-router deep links. If the API URL changes, edit this file.
 
 ### Alternatives considered
 - Express also serves the built frontend (one service; changes `app.js` and the build).
