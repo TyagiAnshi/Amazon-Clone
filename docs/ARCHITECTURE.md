@@ -41,7 +41,7 @@ Source root: `Frontend/Amazon-Clone/src/`
 | `/` | `Home` | Hero banner, coloured promo row (auto-scrolls), "Keep shopping" row, deals row, product grid |
 | `/product/:id` | `Product` | Amazon-style product page. Unknown id shows "Product not found". |
 | `/search?q=` | `Search` | Filters products by title and category. Empty query lists everything. |
-| `/c/:slug` | `Collection` | Section page from `src/data/navigation.js` (DEC-024) |
+| `/c/:slug` | `Collection` | Section page from `src/data/navigation.js` (DEC-024). A section with `tabs` (Grocery) shows `SubTabs`, driven by `?type=` (DEC-038) |
 | `/cart` | `Cart` | Lines, quantity, remove, subtotal, checkout link |
 | `/wishlist` | `Wishlist` | Saved products |
 | `/login`, `/register` | `Login`, `Register` | Call the API; the server hashes passwords (DEC-028) |
@@ -63,7 +63,7 @@ Source root: `Frontend/Amazon-Clone/src/`
 | `Stars` | Star rating display (clamps to 0 to 5) |
 | `Img` | `<img>` wrapper: lazy loading, no referrer, placeholder on load error |
 | `Notice` | Full-page message used for 404, errors and empty states |
-| `CartLine`, `CartSidebar` | Cart row (quantity, remove) and the product-page sidebar |
+| `CartLine`, `CartSidebar` | Cart row (quantity, remove) and the cart strip on the right of every shopping page (DEC-039). `App.jsx` lays it out next to the page in `.page` / `.page-main`; it hides itself on `/cart`, `/checkout`, `/login`, `/register` and when the cart is empty |
 | `ReviewForm` | Rating, headline and text form; saves through the API |
 | `Field`, `AuthForm` | Labelled input with error; shared sign-in/register form |
 | `RequireAuth`, `WaitForSession` | Layout routes: wait for the server to say who is signed in, then send signed-out users to `/login` and back |
@@ -96,7 +96,7 @@ Source root: `Frontend/Amazon-Clone/src/`
 | `src/cart.js`, `src/rules.js` | Cart rules (caps, merge, concurrent-edit retry), shared limits and validators |
 | `src/middleware/` | `auth.js` (token cookie, `requireAuth`), `errors.js` (`HttpError`, one error shape) |
 | `src/models/` | `User` (hash hidden by default; embedded cart and wish list), `Product`, `Order`, `Review` |
-| `scripts/seed.js` | Loads the 16 products (DEC-031). Run with `npm run seed`. |
+| `scripts/seed.js` | Loads all 65 products (DEC-031; groceries DEC-038; phones, laptops and tablets DEC-039). Run with `npm run seed`. |
 | `src/app.test.js`, `src/features.test.js` | 36 tests using an in-memory MongoDB |
 
 ```mermaid

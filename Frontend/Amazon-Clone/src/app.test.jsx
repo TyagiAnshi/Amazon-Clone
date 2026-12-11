@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { products } from './data/products'
 import { routes } from './router'
 import StoreProvider from './store/StoreProvider'
 import { installFakeApi } from './test/fakeApi'
@@ -278,16 +279,66 @@ describe('wish list and navigation', () => {
   it('opens real listings from the navigation bar and handles unknown or empty sections', async () => {
     renderAt('/c/deals')
     await screen.findByRole('heading', { name: 'Today’s Deals' })
-    expect(screen.getAllByRole('article').length).toBe(16)
+    expect(screen.getAllByRole('article').length).toBe(products.length)
     cleanup()
 
-    renderAt('/c/grocery')
-    expect(await screen.findByRole('heading', { name: 'Grocery' })).toBeTruthy()
+    renderAt('/c/coupons')
+    expect(await screen.findByRole('heading', { name: 'Coupons' })).toBeTruthy()
     expect(screen.getByText(/isn’t available in the demo/)).toBeTruthy()
     cleanup()
 
     renderAt('/c/<script>')
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeTruthy()
+  })
+
+  it('shows the cart sidebar on shopping pages, but not on cart, checkout or sign-in pages', async () => {
+    const withCart = { signedIn: true, cart: [{ productId: 15, qty: 1 }] }
+    for (const path of ['/', '/c/mobiles', '/search']) {
+      renderAt(path, withCart)
+      expect(await screen.findByRole('complementary', { name: 'Your cart' })).toBeTruthy()
+      cleanup()
+    }
+    for (const path of ['/cart', '/checkout']) {
+      renderAt(path, withCart)
+      await screen.findByRole('heading', { level: 1 })
+      expect(screen.queryByRole('complementary', { name: 'Your cart' })).toBeNull()
+      cleanup()
+    }
+  })
+
+  it('has no Gift Cards or Prime tab, and the Mobiles page lists smartphones', async () => {
+    renderAt('/c/mobiles')
+    await screen.findByRole('heading', { name: 'Mobiles' })
+    expect(screen.queryByRole('link', { name: 'Gift Cards' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Prime' })).toBeNull()
+    expect(screen.getAllByRole('link', { name: 'iPhone 13 Pro' }).length).toBeGreaterThan(0)
+  })
+
+  it('shows groceries with category tabs kept in the URL, and ignores an unknown tab', async () => {
+    const groceries = products.filter((p) => p.category === 'Groceries')
+    const router = renderAt('/c/grocery')
+    await screen.findByRole('heading', { name: 'Grocery' })
+    expect(screen.getAllByRole('article')).toHaveLength(groceries.length)
+    expect(screen.getByRole('link', { name: 'All' }).getAttribute('aria-current')).toBe('page')
+
+    click('Dairy & eggs', 'link')
+    await waitFor(() => expect(router.state.location.search).toBe('?type=dairy-eggs'))
+    expect(screen.getAllByRole('article')).toHaveLength(groceries.filter((p) => p.subcategory === 'dairy-eggs').length)
+    expect(screen.getByRole('link', { name: 'Dairy & eggs' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getAllByRole('link', { name: 'Milk' }).length).toBeGreaterThan(0)
+    cleanup()
+
+    renderAt('/c/grocery?type=<script>')
+    await screen.findByRole('heading', { name: 'Grocery' })
+    expect(screen.getAllByRole('article')).toHaveLength(groceries.length)
+  })
+
+  it('asks a signed-out visitor to sign in before adding a grocery item to the cart', async () => {
+    const milk = products.find((p) => p.title === 'Milk')
+    const router = renderAt(`/product/${milk.id}`)
+    await screen.findByRole('heading', { name: 'Milk' })
+    click('Add to cart')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
   })
 
   it('shows not-found for unknown products and pages', async () => {
