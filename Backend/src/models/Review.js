@@ -8,6 +8,7 @@ const reviewSchema = new mongoose.Schema(
     stars: { type: Number, required: true, min: 1, max: 5 },
     headline: { type: String, required: true, maxlength: 80 },
     body: { type: String, required: true, maxlength: 1000 },
+    verified: { type: Boolean, default: false }, // the writer had a (not cancelled) order for this product when saving
   },
   { timestamps: true },
 )

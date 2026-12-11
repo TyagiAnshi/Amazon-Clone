@@ -9,6 +9,8 @@ const orderSchema = new mongoose.Schema(
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     items: { type: [itemSchema], required: true },
     payment: { type: String, required: true },
+    status: { type: String, enum: ['placed', 'cancelled'], default: 'placed' }, // orders made before this field count as placed
+    cancelledAt: Date,
     address: { fullName: String, phone: String, pincode: String, line1: String, city: String, state: String },
   },
   { timestamps: true },

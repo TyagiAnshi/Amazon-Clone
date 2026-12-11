@@ -20,7 +20,7 @@ export default function Orders() {
       <h1>Your Orders</h1>
       {mine.map((o) => (
         <article className="order" key={o.id}>
-          <p className="muted">Order placed <b>{formatDate(o.date)}</b> · Total <b>{formatPrice(orderTotal(o))}</b> · Order # {o.id}</p>
+          <p className="muted">Order placed <b>{formatDate(o.date)}</b> · Total <b>{formatPrice(orderTotal(o))}</b> · Order # {o.id}{o.status === 'cancelled' && <> · <b className="cancelled">Cancelled</b></>}</p>
           <div className="order-items">
             {o.items.map((i) => (
               <Link key={i.id} to={`/product/${i.id}`}><Img src={getProduct(i.id).image} alt={getProduct(i.id).title} /></Link>

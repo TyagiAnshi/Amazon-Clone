@@ -27,8 +27,9 @@ Express + MongoDB API. The frontend uses it (in development through the Vite pro
 | `GET /api/addresses`, `POST /api/addresses`, `PUT /api/addresses/:id/default`, `DELETE /api/addresses/:id` | cookie | Saved delivery addresses (up to 10); each reply is the full list with `isDefault` |
 | `GET /api/wishlist`, `PUT` / `DELETE /api/wishlist/:productId` | cookie | Wish list |
 | `POST /api/orders` | cookie | `{payment, address}`: the server prices the order from its own cart and takes stock. A product's coupon is charged until it ends and once per shopper per product; each item records the price paid and `couponPercent` |
-| `GET /api/orders`, `GET /api/orders/:id` | cookie | The user's own orders |
-| `GET /api/products/:productId/reviews` | no | Reviews written by users |
+| `GET /api/orders`, `GET /api/orders/:id` | cookie | The user's own orders (each has `status`: `placed` or `cancelled`) |
+| `POST /api/orders/:id/cancel` | cookie | Cancels the user's own order and puts the stock back once; cancelling again returns the same order |
+| `GET /api/products/:productId/reviews` | no | Reviews written by users, each with `verified` (the writer had a not-cancelled order for the product) |
 | `PUT /api/products/:productId/reviews` | cookie | `{stars, headline, body}`: one per person per product |
 
 Errors: `{ "error": { "code", "message" } }`.

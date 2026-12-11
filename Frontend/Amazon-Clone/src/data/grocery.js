@@ -14,13 +14,6 @@ export const groceryTiles = [
   ['cooking-baking', 'Oils & cooking', 'Cooking Oil'], ['rice-flour-pulses', 'Staples', 'Rice'], ['jams-honey-spreads', 'Honey & spreads', 'Honey Jar'], ['household-pets', 'Household & pets', 'Cat Food'],
 ]
 
-export const priceBuckets = [
-  { label: 'All', min: 0, max: Infinity }, { label: 'Under ₹100', min: 0, max: 99 }, { label: '₹100 - ₹200', min: 100, max: 200 },
-  { label: '₹200 - ₹500', min: 200, max: 500 }, { label: '₹500 - ₹1,000', min: 500, max: 1000 }, { label: 'Over ₹1,000', min: 1001, max: Infinity },
-]
-
-export const discountSteps = [0, 10, 25, 35, 50, 60, 70]
-
 // Groups no product data backs yet: shown disabled (DEC-042). Names follow the owner's pasted Amazon list, repeats removed.
 export const groceryDisplayFilters = [
   { title: 'Amazon Prime', options: ['Prime Eligible'] },

@@ -38,7 +38,7 @@ beforeEach(async () => {
 })
 
 describe('every protected route denies signed-out requests', () => {
-  it.each([['get', '/api/cart'], ['post', '/api/cart/items'], ['put', '/api/cart/items/1'], ['delete', '/api/cart/items/1'], ['get', '/api/wishlist'], ['put', '/api/wishlist/1'], ['delete', '/api/wishlist/1'], ['post', '/api/orders'], ['get', '/api/orders'], ['get', '/api/orders/ODABCDEF012345'], ['put', '/api/products/1/reviews'], ['get', '/api/addresses'], ['post', '/api/addresses'], ['put', '/api/addresses/aaaaaaaaaaaaaaaaaaaaaaaa/default'], ['delete', '/api/addresses/aaaaaaaaaaaaaaaaaaaaaaaa']])('%s %s', async (method, url) => {
+  it.each([['get', '/api/cart'], ['post', '/api/cart/items'], ['put', '/api/cart/items/1'], ['delete', '/api/cart/items/1'], ['get', '/api/wishlist'], ['put', '/api/wishlist/1'], ['delete', '/api/wishlist/1'], ['post', '/api/orders'], ['get', '/api/orders'], ['get', '/api/orders/ODABCDEF012345'], ['post', '/api/orders/ODABCDEF012345/cancel'], ['put', '/api/products/1/reviews'], ['get', '/api/addresses'], ['post', '/api/addresses'], ['put', '/api/addresses/aaaaaaaaaaaaaaaaaaaaaaaa/default'], ['delete', '/api/addresses/aaaaaaaaaaaaaaaaaaaaaaaa']])('%s %s', async (method, url) => {
     const res = await request(app)[method](url).send({})
     expect(res.status).toBe(401)
     expect(res.body.error.code).toBe('UNAUTHENTICATED')
@@ -280,5 +280,77 @@ describe('saved addresses', () => {
     expect((await b.put(`/api/addresses/${mine.id}/default`)).status).toBe(404)
     await b.delete(`/api/addresses/${mine.id}`)
     expect((await a.get('/api/addresses')).body.addresses).toHaveLength(1)
+  })
+})
+
+describe('order cancellation', () => {
+  const place = async (a, ...items) => {
+    await add(a, ...items)
+    return (await a.post('/api/orders').send({ payment: 'cod', address })).body.order
+  }
+
+  it('starts as placed, can be cancelled once, and puts the stock back exactly once', async () => {
+    const a = await signedIn()
+    const before = await stockOf(1)
+    const order = await place(a, [1, 2])
+    expect(order.status).toBe('placed')
+    expect(await stockOf(1)).toBe(before - 2)
+    const res = await a.post(`/api/orders/${order.id}/cancel`)
+    expect(res.status).toBe(200)
+    expect(res.body.order).toMatchObject({ id: order.id, status: 'cancelled' })
+    expect(await stockOf(1)).toBe(before)
+    expect((await a.post(`/api/orders/${order.id}/cancel`)).body.order.status).toBe('cancelled')
+    expect(await stockOf(1)).toBe(before) // the second request restored nothing
+    expect((await a.get('/api/orders')).body.orders[0].status).toBe('cancelled')
+  })
+
+  it('two simultaneous cancels still restore the stock once', async () => {
+    const a = await signedIn()
+    const before = await stockOf(2)
+    const order = await place(a, [2, 3])
+    await Promise.all([a.post(`/api/orders/${order.id}/cancel`), a.post(`/api/orders/${order.id}/cancel`)])
+    expect(await stockOf(2)).toBe(before)
+  })
+
+  it('treats another shopper\'s order, a malformed id and an unknown id as not found', async () => {
+    const a = await signedIn()
+    const order = await place(a, [1, 1])
+    const b = await signedIn('ben@example.com', 'Ben Rao')
+    expect((await b.post(`/api/orders/${order.id}/cancel`)).status).toBe(404)
+    expect((await a.get(`/api/orders/${order.id}`)).body.order.status).toBe('placed')
+    expect((await a.post('/api/orders/not-an-id/cancel')).status).toBe(404)
+    expect((await a.post('/api/orders/OD000000000000/cancel')).status).toBe(404)
+  })
+
+  it('frees the product\'s coupon again after a cancel', async () => {
+    const a = await signedIn()
+    const first = await place(a, [2, 1])
+    expect(first.items[0].couponPercent).toBe(10)
+    expect((await place(a, [2, 1])).items[0].couponPercent).toBe(0) // used up by the first order
+    await a.post(`/api/orders/${first.id}/cancel`)
+    expect((await place(a, [2, 1])).items[0].couponPercent).toBe(10)
+  })
+})
+
+describe('verified purchase reviews', () => {
+  const review = { stars: 5, headline: 'Great sound', body: 'Loved every minute of it' }
+
+  it('marks a review verified only when the writer has an order for the product', async () => {
+    const a = await signedIn()
+    expect((await a.put('/api/products/1/reviews').send(review)).body.review.verified).toBe(false)
+    await add(a, [1, 1])
+    await a.post('/api/orders').send({ payment: 'cod', address })
+    expect((await a.put('/api/products/1/reviews').send(review)).body.review.verified).toBe(true)
+    expect((await a.put('/api/products/2/reviews').send(review)).body.review.verified).toBe(false) // never ordered
+    expect((await request(app).get('/api/products/1/reviews')).body.reviews[0].verified).toBe(true)
+  })
+
+  it('does not count a cancelled order, and ignores a verified flag sent by the client', async () => {
+    const a = await signedIn()
+    await add(a, [1, 1])
+    const order = (await a.post('/api/orders').send({ payment: 'cod', address })).body.order
+    await a.post(`/api/orders/${order.id}/cancel`)
+    expect((await a.put('/api/products/1/reviews').send(review)).body.review.verified).toBe(false)
+    expect((await a.put('/api/products/1/reviews').send({ ...review, verified: true })).status).toBe(400)
   })
 })
