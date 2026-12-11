@@ -41,7 +41,7 @@ Source root: `Frontend/Amazon-Clone/src/`
 | `/` | `Home` | Hero banner, coloured promo row (auto-scrolls), "Keep shopping" row, deals row, product grid |
 | `/product/:id` | `Product` | Amazon-style product page. Unknown id shows "Product not found". |
 | `/search?q=` | `Search` | Filters products by title and category. Empty query lists everything. |
-| `/c/:slug` | `Collection` | Section page from `src/data/navigation.js` (DEC-024) |
+| `/c/:slug` | `Collection` | Section page from `src/data/navigation.js` (DEC-024). A section with `tabs` (Grocery) shows `SubTabs`, driven by `?type=` (DEC-038) |
 | `/cart` | `Cart` | Lines, quantity, remove, subtotal, checkout link |
 | `/wishlist` | `Wishlist` | Saved products |
 | `/login`, `/register` | `Login`, `Register` | Call the API; the server hashes passwords (DEC-028) |
@@ -96,7 +96,7 @@ Source root: `Frontend/Amazon-Clone/src/`
 | `src/cart.js`, `src/rules.js` | Cart rules (caps, merge, concurrent-edit retry), shared limits and validators |
 | `src/middleware/` | `auth.js` (token cookie, `requireAuth`), `errors.js` (`HttpError`, one error shape) |
 | `src/models/` | `User` (hash hidden by default; embedded cart and wish list), `Product`, `Order`, `Review` |
-| `scripts/seed.js` | Loads the 16 products (DEC-031). Run with `npm run seed`. |
+| `scripts/seed.js` | Loads all 43 products (DEC-031; groceries added in DEC-038). Run with `npm run seed`. |
 | `src/app.test.js`, `src/features.test.js` | 36 tests using an in-memory MongoDB |
 
 ```mermaid

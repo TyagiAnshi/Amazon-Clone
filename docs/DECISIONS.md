@@ -13,6 +13,32 @@ Newest first. Never delete a record. Mark old ones `Superseded by DEC-###` inste
 
 ---
 
+## DEC-038 — Grocery lives in the same catalogue, with a subcategory
+- **Date:** 2026-12-12
+- **Status:** Accepted (owner chose this option, all 27 items and subcategory tabs)
+- **Related task:** TASK-009
+
+### Context
+The nav link "Grocery" opened a "not available in the demo" page. The owner asked for a Grocery page with UI and backend.
+
+### Decision
+- 27 grocery items from dummyjson.com (the source of the existing sample data) are appended to `Frontend/Amazon-Clone/src/data/products.js` as ids 17-43, category `Groceries`, with a `subcategory` (`fruit-vegetables`, `dairy-eggs`, `meat-fish`, `pantry`, `drinks`, `household-pets`). Cart, checkout, orders, stock and reviews therefore work unchanged.
+- **Prices (Assumed):** dummyjson dollars x 30, rounded to whole rupees. The M.R.P. is the larger of dummyjson's discount applied and 5% above the price, so every item shows a discount (an existing catalogue test requires M.R.P. > price). Other fields (warranty text, shipping, return policy) are copied as they are, so some say things like "3 year warranty" on fruit. This is sample data, like DEC-005 and DEC-016.
+- **Subcategory grouping (Assumed):** chosen by Claude. Protein powder is under Pantry, Nescafe under Drinks, pet food and tissue box under Household & pets.
+- **Backend:** optional indexed `subcategory` on `Product`; `GET /api/products?subcategory=` filters like `category`, so an unknown value returns an empty list and a value over 40 characters returns 400.
+- **Frontend:** `Collection` renders `SubTabs` for a section that has `tabs`. The tab is `?type=slug` in the URL; an unknown `?type=` shows All.
+
+### Alternatives considered
+- A separate Grocery model with its own cart and checkout rules (much more code, two kinds of cart line).
+- Using the dummyjson prices unchanged in dollars (wrong currency).
+
+### Consequences
+- Groceries also show in Today's Deals, Bestsellers, search and the home page "Popular products", because those use the whole catalogue. Electronics and Mobiles are unaffected.
+- **Production needs a re-seed:** the catalogue is a static file in the frontend and a copy in MongoDB. After deploying, run `npm run seed` against Atlas, or the cart would reject the new ids.
+- Product ids are the array position, so new items must only ever be appended.
+
+---
+
 ## DEC-037 — Production: the frontend host forwards `/api` to the API; proxy count is configurable
 - **Date:** 2026-12-12
 - **Status:** Accepted (owner asked to fix the deployment gaps after the options were listed)

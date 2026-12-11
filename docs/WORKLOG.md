@@ -4,6 +4,36 @@ Newest first. One entry per task.
 
 ---
 
+## [2026-12-12] TASK-009 — Grocery page with category tabs
+
+### Summary
+The Grocery nav link now opens a real page: 27 grocery items with tabs for six categories. Frontend 39 tests, backend 41 tests, both lints and the build pass. Checked in a real browser (tab highlighted, correct items). Not yet deployed (see Risks).
+
+### What was done
+- **Data:** 27 items appended to `src/data/products.js` (ids 17-43, category `Groceries`, `subcategory`). All 59 image URLs returned HTTP 200.
+- **Frontend:** `groceryTabs` and the Grocery section in `src/data/navigation.js`; new `components/SubTabs.jsx`; `pages/Collection.jsx` reads `?type=`; styles in `App.css`.
+- **Backend:** `subcategory` on `models/Product.js`; `?subcategory=` filter in `routes/products.js`.
+- **Tests:** 2 new frontend tests (tabs and URL, unknown tab, sign-in required to add), 1 new backend test (filter, unknown and over-long value, operator injection); count checks now use `products.length`; the old "Grocery is empty" check moved to Coupons.
+- DEC-038; README and ARCHITECTURE counts updated.
+
+### How it was done
+```mermaid
+flowchart LR
+  N[Nav: Grocery] --> C[Collection page /c/grocery]
+  C -->|?type=slug| T[SubTabs]
+  C --> L[navigation.js: Groceries list]
+  L --> P[(products.js: 43 items)]
+  P -->|npm run seed| M[(MongoDB)]
+  M -->|GET /api/products?subcategory=| A[API]
+```
+
+### Risks
+- Two existing catalogue tests (M.R.P. above price) failed on the first data version, so the data was fixed, not the tests.
+- Production needs `npm run seed` against Atlas after deploy, or adding a grocery item to the cart will fail.
+- Prices, subcategory grouping and warranty text are sample data (DEC-038).
+
+---
+
 ## [2026-12-12] TASK-008 — Make the app deployable: trust-proxy setting and deploy guide
 
 ### Summary

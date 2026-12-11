@@ -4,12 +4,22 @@ import { discountPercent } from '../utils/pricing'
 const sortedBy = (score) => [...products].sort((a, b) => score(b) - score(a))
 const inCategories = (...names) => products.filter((p) => names.includes(p.category))
 
+// Order and labels of the Grocery tabs; `slug` matches `subcategory` on the products
+export const groceryTabs = [
+  { slug: 'fruit-vegetables', label: 'Fruit & vegetables' },
+  { slug: 'dairy-eggs', label: 'Dairy & eggs' },
+  { slug: 'meat-fish', label: 'Meat & fish' },
+  { slug: 'pantry', label: 'Pantry' },
+  { slug: 'drinks', label: 'Drinks' },
+  { slug: 'household-pets', label: 'Household & pets' },
+]
+
 // A section without `list` has no products in this demo yet
 export const sections = [
   { slug: 'deals', label: 'Today’s Deals', list: () => sortedBy(discountPercent) },
   { slug: 'coupons', label: 'Coupons' },
   { slug: 'amazon-pay', label: 'Amazon Pay' },
-  { slug: 'grocery', label: 'Grocery' },
+  { slug: 'grocery', label: 'Grocery', list: () => inCategories('Groceries'), tabs: groceryTabs },
   { slug: 'gift-cards', label: 'Gift Cards' },
   { slug: 'prime', label: 'Prime' },
   { slug: 'mobiles', label: 'Mobiles', list: () => inCategories('Mobile Accessories', 'Tablets') },
