@@ -13,6 +13,30 @@ Newest first. Never delete a record. Mark old ones `Superseded by DEC-###` inste
 
 ---
 
+## DEC-039 — Fewer nav tabs, 22 more devices, cart sidebar on every shopping page
+- **Date:** 2026-12-12
+- **Status:** Accepted (owner requested it and chose the options below)
+- **Related task:** TASK-010
+- **Related:** DEC-024 (navigation), DEC-038 (catalogue growth)
+
+### Decision
+1. **Gift Cards and Prime** are removed from `sections` in `src/data/navigation.js`. Their URLs (`/c/gift-cards`, `/c/prime`) now show "Page not found".
+2. **22 devices** from dummyjson.com are appended to the catalogue (ids 44-65): 16 smartphones (new category `Smartphones`), 4 laptops and 2 tablets. Two dummyjson items already in the catalogue were skipped. The Mobiles page now lists Smartphones, Mobile Accessories and Tablets; Electronics adds Laptops.
+   - **Prices (Assumed):** dummyjson dollars x 85, rounded to the nearest 100 minus 1 (for example 16999). M.R.P. from dummyjson's discount, at least 5% above the price.
+3. **Cart sidebar** (`CartSidebar`) moves from the product page into the shared layout in `App.jsx`, on the **right** like the reference screenshot (the owner's text said "left", the owner chose right when asked). It shows on every shopping page and hides itself on `/cart`, `/checkout`, `/login`, `/register`, when the cart is empty, and below 1100 px width (existing rule).
+
+### Alternatives considered
+- Sidebar on the left (declined by the owner after the screenshot showed the right).
+- Sidebar on product pages only (as before).
+- Adding the 9 remaining dummyjson mobile accessories (not requested).
+
+### Consequences
+- Production needs a re-seed again (`npm run seed` against Atlas) so the new ids exist in the database.
+- Every page now sits in a flex row (`.page`); a page that needs full width gets slightly less room while the sidebar is visible.
+- Bestsellers, Deals, search and home lists grow with the catalogue.
+
+---
+
 ## DEC-038 — Grocery lives in the same catalogue, with a subcategory
 - **Date:** 2026-12-12
 - **Status:** Accepted (owner chose this option, all 27 items and subcategory tabs)

@@ -20,10 +20,8 @@ export const sections = [
   { slug: 'coupons', label: 'Coupons' },
   { slug: 'amazon-pay', label: 'Amazon Pay' },
   { slug: 'grocery', label: 'Grocery', list: () => inCategories('Groceries'), tabs: groceryTabs },
-  { slug: 'gift-cards', label: 'Gift Cards' },
-  { slug: 'prime', label: 'Prime' },
-  { slug: 'mobiles', label: 'Mobiles', list: () => inCategories('Mobile Accessories', 'Tablets') },
-  { slug: 'electronics', label: 'Electronics', list: () => inCategories('Mobile Accessories', 'Tablets', 'Laptops') },
+  { slug: 'mobiles', label: 'Mobiles', list: () => inCategories('Smartphones', 'Mobile Accessories', 'Tablets') },
+  { slug: 'electronics', label: 'Electronics', list: () => inCategories('Smartphones', 'Mobile Accessories', 'Tablets', 'Laptops') },
   { slug: 'bestsellers', label: 'Bestsellers', list: () => sortedBy((p) => p.rating) },
   { slug: 'customer-service', label: 'Customer Service' },
 ]

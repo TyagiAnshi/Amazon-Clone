@@ -4,6 +4,35 @@ Newest first. One entry per task.
 
 ---
 
+## [2026-12-12] TASK-010 — Nav tabs, more devices, cart sidebar on every page
+
+### Summary
+Removed the Gift Cards and Prime tabs, added 22 phones, laptops and tablets, and made the cart sidebar appear on all shopping pages. Frontend 41 tests pass; backend 41 pass when combined with the backend branch's product filter; lint and build are clean.
+
+### What was done
+- `src/data/navigation.js`: removed two sections; Mobiles and Electronics include `Smartphones`.
+- `src/data/products.js`: 22 items appended (ids 44-65).
+- `src/App.jsx`, `components/CartSidebar.jsx`, `pages/Product.jsx`, `App.css`: the sidebar now lives in the shared layout; product page no longer wraps its own.
+- `src/app.test.jsx`: 2 new tests (sidebar shown or hidden by page; no Gift Cards or Prime tab, smartphones on Mobiles).
+- DEC-039; README and ARCHITECTURE updated.
+
+### How it was done
+```mermaid
+flowchart LR
+  A[App layout] --> P[.page flex row]
+  P --> M[.page-main: Outlet]
+  P --> S[CartSidebar]
+  S -->|cart empty or /cart /checkout /login /register| H[renders nothing]
+  S -->|otherwise| V[Subtotal, Go to Cart, items]
+```
+
+### Risks
+- My first edits landed on the `backend` branch by mistake (the grocery commit lived on `frontend`). They were stashed and re-applied on `frontend`; the stash can be deleted.
+- Re-seed Atlas after deploying, or adding a new device to the cart fails on the live site.
+- Prices, and the choice to skip 9 more mobile accessories, are assumptions (DEC-039).
+
+---
+
 ## [2026-12-12] TASK-009 — Grocery page with category tabs
 
 ### Summary

@@ -166,8 +166,8 @@ a.btn { text-decoration: none; }
 .link.plain { align-self: flex-start; padding: 0; border: 0; background: none; font-size: 13px; }
 .added { min-height: 1.2em; color: #007600; font-size: 13px; }
 .warn { padding: 8px 16px; background: #fff4e5; color: #8a4b00; font-size: 14px; text-align: center; }
-.pdp-layout { display: flex; align-items: flex-start; width: 100%; background: #fff; }
-.pdp-layout > .pdp { flex: 1; min-width: 0; }
+.page { display: flex; align-items: flex-start; width: 100%; }
+.page-main { flex: 1; min-width: 0; }
 .cart-side { position: sticky; top: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; width: 170px; max-height: 100vh; padding: 12px; overflow-y: auto; border-left: 1px solid #ddd; background: #fff; text-align: center; }
 .cart-side .sub { color: #b12704; font-size: 18px; }
 .cart-line { display: flex; gap: 14px; padding: 14px 0; border-bottom: 1px solid #ddd; }

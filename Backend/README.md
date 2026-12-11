@@ -6,7 +6,7 @@ Express + MongoDB API. The frontend uses it (in development through the Vite pro
 1. Install and start MongoDB (local: `mongodb://127.0.0.1:27017`) or use a hosted one.
 2. `cp .env.example .env` and fill in `MONGODB_URI`, `JWT_SECRET` (32+ characters) and `CLIENT_ORIGIN`. Never commit `.env`.
 3. `npm install`. Set `TRUST_PROXY` only when deployed behind reverse proxies (see the root README, "Deploying").
-4. `npm run seed` loads the 43 products (upsert: safe to run again after the catalogue grows). `npm run dev` starts the API (default port 4000; the frontend's dev proxy expects 4000).
+4. `npm run seed` loads all 65 products (upsert: safe to run again after the catalogue grows). `npm run dev` starts the API (default port 4000; the frontend's dev proxy expects 4000).
 
 `npm test` runs the tests against an in-memory MongoDB (the first run downloads a MongoDB binary). `npm run lint` runs ESLint.
 

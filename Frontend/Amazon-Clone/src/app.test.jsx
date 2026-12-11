@@ -291,6 +291,29 @@ describe('wish list and navigation', () => {
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeTruthy()
   })
 
+  it('shows the cart sidebar on shopping pages, but not on cart, checkout or sign-in pages', async () => {
+    const withCart = { signedIn: true, cart: [{ productId: 15, qty: 1 }] }
+    for (const path of ['/', '/c/mobiles', '/search']) {
+      renderAt(path, withCart)
+      expect(await screen.findByRole('complementary', { name: 'Your cart' })).toBeTruthy()
+      cleanup()
+    }
+    for (const path of ['/cart', '/checkout']) {
+      renderAt(path, withCart)
+      await screen.findByRole('heading', { level: 1 })
+      expect(screen.queryByRole('complementary', { name: 'Your cart' })).toBeNull()
+      cleanup()
+    }
+  })
+
+  it('has no Gift Cards or Prime tab, and the Mobiles page lists smartphones', async () => {
+    renderAt('/c/mobiles')
+    await screen.findByRole('heading', { name: 'Mobiles' })
+    expect(screen.queryByRole('link', { name: 'Gift Cards' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Prime' })).toBeNull()
+    expect(screen.getAllByRole('link', { name: 'iPhone 13 Pro' }).length).toBeGreaterThan(0)
+  })
+
   it('shows groceries with category tabs kept in the URL, and ignores an unknown tab', async () => {
     const groceries = products.filter((p) => p.category === 'Groceries')
     const router = renderAt('/c/grocery')

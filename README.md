@@ -5,7 +5,7 @@ An Amazon.in-style online store built as a learning project. React frontend, Exp
 > Not affiliated with Amazon. No real payments are taken; checkout only records the chosen method.
 
 ## Features
-- Browse and search 43 products, including a Grocery section with category tabs; product pages with a buy box and "frequently bought together"
+- Browse and search 65 products (phones, laptops, tablets, accessories, groceries and more), with a Grocery section with category tabs and a cart sidebar; product pages with a buy box and "frequently bought together"
 - Register, sign in and sign out (password hashed with argon2, session in an httpOnly cookie)
 - Cart, wish list and "Buy now" stored on the server per user
 - Checkout that creates an order; the server prices it from its own data and reduces stock atomically
@@ -45,7 +45,7 @@ You need Node.js (developed on v26) and MongoDB running locally.
 ```bash
 cp .env.example .env        # then fill in the values below
 npm install
-npm run seed                # loads the 43 products
+npm run seed                # loads all 65 products
 npm run dev                 # API on http://localhost:4000
 ```
 `.env` values:
