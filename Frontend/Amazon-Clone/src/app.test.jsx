@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { couponProducts } from './data/coupons'
@@ -116,7 +116,7 @@ describe('server data and failures', () => {
 
   it('waits for the server before deciding who is signed in (no early redirect on /account)', async () => {
     const router = renderAt('/account', { signedIn: true })
-    await screen.findByRole('heading', { name: 'Your Account' })
+    await screen.findByRole('heading', { name: 'Hello, Asha' })
     expect(router.state.location.pathname).toBe('/account')
   })
 
@@ -185,7 +185,7 @@ describe('accounts and checkout', () => {
     expect(await screen.findByText('Hello, Asha')).toBeTruthy()
 
     router.navigate('/account')
-    await screen.findByRole('heading', { name: 'Your Account' })
+    await screen.findByRole('heading', { name: 'Hello, Asha' })
     click('Sign out')
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
     expect(await screen.findByText('Hello, sign in')).toBeTruthy()
@@ -455,7 +455,7 @@ describe('Amazon Pay and Customer Service', () => {
   it('asks a signed-out visitor to sign in to see orders', async () => {
     renderAt('/customer-service')
     expect(await screen.findByRole('heading', { name: 'Hi, there' })).toBeTruthy()
-    expect(screen.getAllByRole('link', { name: 'Sign in' })).toHaveLength(2)
+    expect(within(screen.getByRole('main')).getAllByRole('link', { name: 'Sign in' })).toHaveLength(2)
   })
 })
 
@@ -528,5 +528,145 @@ describe('Coupons page', () => {
 
     renderAt('/product/1', { signedIn: true, orders: used })
     expect(await screen.findByText(/already used this product’s coupon/)).toBeTruthy()
+  })
+})
+
+const work = { fullName: 'Asha Work', phone: '9876543210', pincode: '201309', line1: 'Sector 62, Tower B', city: 'Noida', state: 'Uttar Pradesh' }
+
+describe('account menu, account page and addresses', () => {
+  it('shows a menu with Buy it again, lists and account links, and can add an item or sign out', async () => {
+    renderAt('/', { signedIn: true, orders: [anOrder(1)] })
+    const menu = await screen.findByLabelText('Account menu')
+    expect(within(menu).getByRole('link', { name: 'Shopping List' }).getAttribute('href')).toBe('/wishlist')
+    expect(within(menu).getByRole('link', { name: 'Your Addresses' }).getAttribute('href')).toBe('/addresses')
+    expect(within(menu).getByRole('heading', { name: 'Buy it again' })).toBeTruthy()
+    fireEvent.click(within(menu).getByRole('button', { name: 'Add Lunch Box to cart' }))
+    await headerCart(1)
+    fireEvent.click(within(menu).getByRole('button', { name: 'Sign Out' }))
+    await waitFor(() => expect(within(screen.getByLabelText('Account menu')).getByRole('link', { name: 'Sign in' })).toBeTruthy())
+  })
+
+  it('shows a sign-in menu to a visitor', async () => {
+    renderAt('/')
+    const menu = await screen.findByLabelText('Account menu')
+    expect(within(menu).getByRole('link', { name: 'Start here.' }).getAttribute('href')).toBe('/register')
+    expect(within(menu).queryByRole('heading', { name: 'Buy it again' })).toBeNull()
+  })
+
+  it('shows the account page with orders, the shopping list and the default address', async () => {
+    renderAt('/account', { signedIn: true, orders: [anOrder(1), anOrder(2)], wishlist: [15], addresses: [address] })
+    await screen.findByRole('heading', { name: 'Hello, Asha' })
+    const page = within(screen.getByRole('main'))
+    expect(page.getByRole('link', { name: 'Order OD1, 1 item' }).getAttribute('href')).toBe('/orders/OD1')
+    expect(page.getByRole('link', { name: /Shopping List/ }).getAttribute('href')).toBe('/wishlist')
+    expect(page.getByText('Default address')).toBeTruthy()
+    expect(page.getByRole('link', { name: 'Customer Service' }).getAttribute('href')).toBe('/customer-service')
+  })
+
+  it('shows the default address under Deliver to, and lets the shopper choose another', async () => {
+    renderAt('/', { signedIn: true, addresses: [address, work] })
+    const deliver = await screen.findByRole('button', { name: /Deliver to Asha/ })
+    expect(deliver.textContent).toContain('Delhi 110001')
+    fireEvent.click(deliver)
+    const dialog = screen.getByRole('dialog', { name: 'Choose your location' })
+    expect(within(dialog).getByRole('button', { name: /1 Main Road/ }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(within(dialog).getByRole('button', { name: /Sector 62/ }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByRole('button', { name: /Deliver to Asha/ }).textContent).toContain('Noida 201309')
+  })
+
+  it('accepts a valid pincode, refuses a bad one, and closes with Escape', async () => {
+    renderAt('/')
+    fireEvent.click(await screen.findByRole('button', { name: /Deliver to/ }))
+    fill('Pincode', '12')
+    click('Apply')
+    expect(screen.getByRole('alert').textContent).toBe('Enter a valid 6-digit pincode.')
+    fill('Pincode', '560001')
+    click('Apply')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('button', { name: /Deliver to/ }).textContent).toContain('560001')
+    fireEvent.click(screen.getByRole('button', { name: /Deliver to/ }))
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('adds, defaults and removes saved addresses on the addresses page', async () => {
+    renderAt('/addresses', { signedIn: true, addresses: [address] })
+    await screen.findByRole('heading', { name: 'Your Addresses' })
+    click('Add address')
+    expect(screen.getAllByRole('alert').length).toBe(6)
+    expect(server.world.calls).not.toContain('POST /addresses')
+
+    for (const [label, key] of [['Full name', 'fullName'], ['Mobile number', 'phone'], ['Pincode', 'pincode'], ['Flat, house no., street', 'line1'], ['Town / City', 'city'], ['State', 'state']]) fill(label, work[key])
+    click('Add address')
+    await screen.findByRole('button', { name: 'Remove Sector 62, Tower B' })
+
+    click('Set Sector 62, Tower B as default')
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Set Sector 62, Tower B as default' })).toBeNull())
+    click('Remove 1 Main Road')
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove 1 Main Road' })).toBeNull())
+  })
+
+  it('fills the checkout address from the default saved address', async () => {
+    renderAt('/checkout', { signedIn: true, cart: [{ productId: 15, qty: 1 }], addresses: [work] })
+    await screen.findByRole('heading', { name: 'Checkout' })
+    expect(screen.getByLabelText('Town / City').value).toBe('Noida')
+    expect(screen.getByLabelText('Pincode').value).toBe('201309')
+  })
+
+  it('asks a signed-out visitor to sign in before managing addresses', async () => {
+    const router = renderAt('/addresses')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
+  })
+})
+
+describe('All menu and closable cart panel', () => {
+  it('opens the All menu with the shopper\'s name, expands categories, and closes on a link, Escape and the X', async () => {
+    const router = renderAt('/', { signedIn: true })
+    fireEvent.click(await screen.findByRole('button', { name: /All/ }))
+    const drawer = screen.getByRole('dialog', { name: 'Browse menu' })
+    expect(within(drawer).getByText(/Hello, Asha/)).toBeTruthy()
+    for (const heading of ['Trending', 'Shop by Category', 'Programs & Features', 'Help & Settings']) expect(within(drawer).getByRole('heading', { name: heading })).toBeTruthy()
+    const shown = () => within(within(drawer).getByRole('region', { name: 'Shop by Category' })).getAllByRole('link').length
+    expect(shown()).toBe(5)
+    fireEvent.click(within(drawer).getByRole('button', { name: 'See all ▾' }))
+    expect(shown()).toBeGreaterThan(5)
+
+    fireEvent.click(within(drawer).getByRole('link', { name: 'Coupons' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/coupons'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /All/ }))
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /All/ }))
+    click('Close menu')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('offers sign in to a visitor and sign out to a shopper from the All menu', async () => {
+    renderAt('/')
+    fireEvent.click(await screen.findByRole('button', { name: /All/ }))
+    expect(within(screen.getByRole('dialog')).getAllByRole('link', { name: /sign in/i }).length).toBeGreaterThan(0)
+    expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Sign Out' })).toBeNull()
+    cleanup()
+
+    renderAt('/', { signedIn: true })
+    fireEvent.click(await screen.findByRole('button', { name: /All/ }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sign Out' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(await screen.findByText('Hello, sign in')).toBeTruthy()
+  })
+
+  it('closes the cart panel, shows a small cart tab, keeps it closed on other pages, and reopens it', async () => {
+    renderAt('/', { signedIn: true, cart: [{ productId: 15, qty: 1 }] })
+    expect(await screen.findByRole('complementary', { name: 'Your cart' })).toBeTruthy()
+    click('Close cart panel')
+    expect(screen.queryByRole('complementary', { name: 'Your cart' })).toBeNull()
+    fireEvent.click(screen.getAllByRole('link', { name: 'Today’s Deals' })[0])
+    await screen.findByRole('heading', { name: 'Today’s Deals' })
+    expect(screen.queryByRole('complementary', { name: 'Your cart' })).toBeNull()
+    click('Show cart, 1 items')
+    expect(screen.getByRole('complementary', { name: 'Your cart' })).toBeTruthy()
   })
 })

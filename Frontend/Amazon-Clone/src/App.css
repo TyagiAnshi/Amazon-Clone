@@ -286,3 +286,65 @@ a.btn { text-decoration: none; }
 .grocery-main section > h2, .grocery-main section > h3 { margin-bottom: 10px; }
 .grocery-main section h3 .link { margin-left: 10px; font-size: 14px; font-weight: 400; }
 @media (max-width: 800px) { .gbanner > div:last-child { display: none; } }
+
+/* Account menu, location window, account and address pages */
+.account-menu { position: relative; }
+.account-menu .menu { display: none; position: absolute; top: 100%; right: -40px; z-index: 30; width: 620px; padding: 18px; gap: 24px; background: #fff; color: #111; border: 1px solid #ddd; border-radius: 4px; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); }
+.account-menu:hover .menu, .account-menu:focus-within .menu { display: flex; }
+.menu section { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; font-size: 14px; }
+.menu h3 { font-size: 17px; }
+.menu a:not(.btn):hover, .menu .plain:hover { color: #c7511f; text-decoration: underline; }
+.menu .plain { text-align: left; padding: 0; font-size: 14px; color: inherit; }
+.menu-again { border-right: 1px solid #ddd; padding-right: 20px; }
+.menu-again > div { display: flex; gap: 10px; }
+.menu-again img { width: 64px; height: 64px; object-fit: contain; }
+.menu-again > div > div { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.menu-again .btn { padding: 4px 14px; font-size: 13px; }
+button.nav-item { background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.modal-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(0, 0, 0, .6); }
+.modal { width: min(440px, 92vw); max-height: 90vh; overflow-y: auto; padding: 0 20px 20px; background: #fff; color: #111; border-radius: 8px; }
+.modal header { display: flex; align-items: center; justify-content: space-between; margin: 0 -20px 14px; padding: 12px 20px; background: #f0f2f2; }
+.modal-close { width: 36px; height: 36px; border: 1px solid #888; border-radius: 6px; background: #fff; font-size: 16px; cursor: pointer; }
+.address-list { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; }
+.address-choice { display: block; padding: 12px; border: 1px solid #ccc; border-radius: 6px; background: #fff; font: inherit; text-align: left; cursor: pointer; }
+.address-choice.selected, .address-cards li.selected { border: 2px solid #3c6fc4; background: #f0f6ff; }
+.address-choice strong { display: block; margin-top: 8px; color: #555; }
+.modal .or { margin: 14px 0 8px; text-align: center; color: #666; font-size: 13px; }
+.pincode-form { display: flex; gap: 8px; }
+.pincode-form input { flex: 1; padding: 8px; border: 1px solid #888; border-radius: 6px; }
+.account-page { display: grid; grid-template-columns: 300px 1fr; gap: 40px; max-width: 1200px; margin: 24px auto; padding: 0 16px; }
+.account-page aside { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.account-page h1 { display: flex; align-items: center; gap: 12px; font-size: 28px; }
+.avatar { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: #5b8db8; color: #fff; font-size: 26px; }
+.account-page nav { display: flex; flex-direction: column; gap: 12px; }
+.account-page section { margin-bottom: 28px; }
+.account-page section h2 { margin-bottom: 12px; font-size: 22px; }
+.acct-row { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 6px; }
+.acct-card { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; flex: 0 0 auto; min-width: 190px; max-width: 260px; padding: 0 0 12px; border: 1px solid #ddd; border-radius: 12px; background: #fff; overflow: hidden; }
+.acct-card > span, .acct-card > b { padding: 0 14px; }
+.acct-card > span:only-child { padding: 14px; }
+.thumbs { display: flex; align-items: center; gap: 8px; min-height: 90px; padding: 10px 14px; background: #f3f3f3; }
+.thumbs img { width: 52px; height: 52px; object-fit: contain; }
+.thumbs span { font-size: 32px; }
+.addresses { max-width: 900px; margin: 24px auto; padding: 0 16px; }
+.address-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin: 16px 0 24px; padding: 0; list-style: none; }
+.address-cards li { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid #ccc; border-radius: 8px; }
+.address-cards li div { display: flex; gap: 14px; margin-top: auto; }
+@media (max-width: 900px) { .account-page { grid-template-columns: 1fr; } .account-menu .menu { width: 90vw; right: -60px; flex-direction: column; } }
+
+/* "All" drawer and closable cart panel */
+.all-menu { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 0; }
+.drawer-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .7); }
+.drawer { position: absolute; top: 0; bottom: 0; left: 0; width: min(365px, 88vw); overflow-y: auto; background: #fff; color: #111; animation: drawer-in .2s ease-out; }
+@keyframes drawer-in { from { transform: translateX(-100%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .drawer { animation: none; } }
+.drawer header { position: sticky; top: 0; z-index: 1; padding: 16px 36px; background: #232f3e; font-size: 19px; font-weight: 700; }
+.drawer header a { color: #fff; }
+.drawer-close { position: fixed; top: 14px; left: min(375px, 90vw); z-index: 61; width: 40px; height: 40px; border: 2px solid #fff; border-radius: 6px; background: transparent; color: #fff; font-size: 22px; cursor: pointer; }
+.drawer nav section { display: flex; flex-direction: column; padding: 8px 0; border-bottom: 1px solid #ddd; }
+.drawer h2 { padding: 12px 36px 6px; font-size: 18px; }
+.drawer nav a, .drawer nav .plain { display: block; padding: 12px 36px; background: none; border: 0; font: inherit; font-size: 15px; text-align: left; color: inherit; cursor: pointer; }
+.drawer nav a:hover, .drawer nav .plain:hover { background: #eaeded; }
+.cart-close { align-self: flex-end; width: 26px; height: 26px; border: 0; border-radius: 50%; background: #eee; cursor: pointer; }
+.cart-tab { position: fixed; top: 40%; right: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 8px; border: 1px solid #ddd; border-right: 0; border-radius: 8px 0 0 8px; background: #fff; box-shadow: -2px 2px 6px rgba(0, 0, 0, .2); cursor: pointer; }
+@media (max-width: 1100px) { .cart-tab { display: none; } }

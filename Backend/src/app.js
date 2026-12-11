@@ -4,6 +4,7 @@ import express from 'express'
 import helmet from 'helmet'
 import { requireAuth } from './middleware/auth.js'
 import { errorHandler, notFound } from './middleware/errors.js'
+import addressRoutes from './routes/addresses.js'
 import authRoutes from './routes/auth.js'
 import cartRoutes from './routes/cart.js'
 import orderRoutes from './routes/orders.js'
@@ -25,6 +26,7 @@ export function createApp(config, options = {}) {
   const requireUser = requireAuth(config)
   app.use('/api/products/:productId/reviews', reviewRoutes(requireUser))
   app.use('/api/products', productRoutes)
+  app.use('/api/addresses', requireUser, addressRoutes())
   app.use('/api/cart', requireUser, cartRoutes())
   app.use('/api/wishlist', requireUser, wishlistRoutes())
   app.use('/api/orders', requireUser, orderRoutes())

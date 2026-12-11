@@ -4,6 +4,7 @@ import Notice from './components/Notice'
 import RequireAuth from './components/RequireAuth'
 import WaitForSession from './components/WaitForSession'
 import Account from './pages/Account'
+import Addresses from './pages/Addresses'
 import AmazonPay from './pages/AmazonPay'
 import Cart from './pages/Cart'
 import Checkout from './pages/Checkout'
@@ -47,6 +48,7 @@ export const routes = [
             element: <RequireAuth />,
             children: [
               { path: 'checkout', element: <Checkout /> },
+              { path: 'addresses', element: <Addresses /> },
               { path: 'orders', element: <Orders /> },
               { path: 'orders/:id', element: <OrderDetail /> },
             ],

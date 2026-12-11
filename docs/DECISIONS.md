@@ -13,6 +13,55 @@ Newest first. Never delete a record. Mark old ones `Superseded by DEC-###` inste
 
 ---
 
+## DEC-047 — "All" side menu and a closable cart panel
+- **Date:** 2026-12-12
+- **Status:** Assumed (not confirmed): the owner gave screenshots and no options; Claude applied the earlier choice to list only entries that work (DEC-046)
+- **Related task:** TASK-018
+
+### Decision
+- **"All" opens a drawer** (`components/SideDrawer.jsx`, entries in `data/drawer.js`) over a dark backdrop, with the shopper's name on top. It closes on a link, the X, the backdrop or Escape. Before, "All" was a link to the search page.
+- **Sections:** Trending (Bestsellers, Today's Deals), Shop by Category (the product categories from the catalogue, five shown and "See all" for the rest, each opening a search for that category), Programs & Features (Amazon Pay, Coupons, Grocery & Gourmet Foods), Help & Settings (Customer Service, Your Account or Sign in, Sign Out).
+- **Left out because nothing exists behind them:** New Releases, Digital Content and Devices (Echo, Fire TV, Kindle, Audible, Prime Video, Music), Amazon Launchpad, Business, Handloom, Gift Cards & Recharges, and the sub-menus.
+- **Cart panel can be closed** (`components/CartSidebar.jsx`): an X hides it and a small cart tab with the item count brings it back. The choice is kept while browsing (the component stays mounted) and resets on reload; nothing is written to browser storage.
+
+### Alternatives considered
+- Showing every entry with the missing ones disabled.
+- Remembering the closed cart in browser storage.
+
+### Consequences
+- The drawer shows fewer entries than the screenshots; adding one later means adding a page first.
+- Two small screens (under 1100 px) never show the cart panel or its tab, as before.
+
+---
+
+## DEC-046 — Saved delivery addresses, account menu, location window and account page
+- **Date:** 2026-12-12
+- **Status:** Accepted (owner chose: menu plus redesigned account page, addresses saved on the server, only entries that work)
+- **Related task:** TASK-017
+- **Related:** DEC-035 (the server validates orders), DEC-044
+
+### Decision
+- **Addresses live on the server.** `User.addresses` (up to 10, a subdocument list) and `User.defaultAddress` in `Backend/src/models/User.js`. Endpoints in `routes/addresses.js` under `requireUser`: `GET /api/addresses`, `POST /api/addresses`, `PUT /api/addresses/:id/default`, `DELETE /api/addresses/:id`. Every reply is the full list with `isDefault`.
+- **One address rule.** `addressBody` in `rules.js` (zod) is used for saved addresses and for placing an order, so the two cannot drift. The shop's form fields and messages are shared in `src/data/addressFields.js`.
+- **Default.** The chosen one if it still exists, else the first. Deleting the default therefore needs no extra write. Choosing an address in the location window sets the default (the window says "Default address").
+- **Limit and safety.** The limit of 10 is part of the update filter (atomic). `:id` must be 24 hex characters; the lookup is inside the user's own list, so another user's id is "not found".
+- **Account menu** (`components/AccountMenu.jsx`): opens on hover or keyboard focus with CSS only (`:hover`, `:focus-within`); the link itself opens `/account`. It shows only entries that exist: Buy it again (up to 3 products from past orders, in stock), Shopping List (the wish list), Your Account, Your Orders, Your Addresses, Customer Service, Sign Out. A visitor sees Sign in and Start here. Entries from the screenshot we do not have (Prime Video, Baby Wishlist, Seller Account and others) are left out.
+- **Location window** (`components/LocationModal.jsx`): saved addresses, "Add an address" (to `/addresses`), and any 6-digit pincode. A typed pincode lives only in memory for the visit (the store never writes user data to browser storage) and is dropped when a saved address is chosen.
+- **Pages:** `/addresses` (list, set default, remove, add form; behind `RequireAuth`) and a redesigned `/account` (quick links, order cards, shopping list card, default address).
+- **Checkout** pre-fills the form from the default address; every field can still be changed.
+
+### Alternatives considered
+- Addresses taken from past orders (no add or delete).
+- Pincode only.
+- A native `<dialog>` (not supported by the test environment) and a JavaScript menu (more code than CSS).
+
+### Consequences
+- No re-seed; existing users simply have no saved addresses.
+- A pincode typed in the window is lost on reload.
+- Saving an address at checkout ("save this address") is not built; addresses are added on `/addresses`.
+
+---
+
 ## DEC-045 — Env files: backend loads `.env` with Node's flag; frontend gets an optional proxy variable
 - **Date:** 2026-12-12
 - **Status:** Accepted (owner chose a local `.env` and a frontend `.env.example`)
