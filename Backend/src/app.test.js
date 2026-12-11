@@ -36,6 +36,13 @@ describe('config', () => {
   })
 })
 
+describe('config defaults', () => {
+  it('treats blank PORT and TRUST_PROXY (as in a copied .env.example) as unset', () => {
+    expect(loadConfig({ ...env, PORT: '', TRUST_PROXY: '' })).toMatchObject({ PORT: 4000, TRUST_PROXY: 0 })
+    expect(() => loadConfig({ ...env, PORT: '0' })).toThrow('PORT')
+  })
+})
+
 describe('auth', () => {
   it('registers, lower-cases the email, sets an httpOnly cookie and never returns the hash', async () => {
     const res = await request(app).post('/api/auth/register').send(asha)
@@ -126,5 +133,23 @@ describe('app', () => {
     expect(other.headers['access-control-allow-origin']).toBe(ORIGIN) // never the caller's origin, so browsers block evil.example
     expect(ok.headers['x-content-type-options']).toBe('nosniff')
     expect(ok.headers['x-powered-by']).toBeUndefined()
+  })
+})
+
+describe('behind a reverse proxy', () => {
+  const attempts = async (proxyEnv) => {
+    const proxied = createApp(loadConfig({ ...env, ...proxyEnv }))
+    const codes = []
+    for (let i = 1; i <= 21; i++) codes.push((await request(proxied).post('/api/auth/login').set('X-Forwarded-For', `10.0.0.${i}`).send({ email: 'nobody@example.com', password: 'wrong-password' })).status)
+    return codes
+  }
+  it('ignores X-Forwarded-For when no proxy is configured, so a client cannot dodge the limit', async () => {
+    expect((await attempts({})).at(-1)).toBe(429)
+  })
+  it('limits each visitor separately once the proxy count is set', async () => {
+    expect(await attempts({ TRUST_PROXY: '1' })).not.toContain(429)
+  })
+  it('rejects a bad TRUST_PROXY value', () => {
+    expect(() => loadConfig({ ...env, TRUST_PROXY: '-1' })).toThrow('TRUST_PROXY')
   })
 })

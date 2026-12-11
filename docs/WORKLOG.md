@@ -4,6 +4,33 @@ Newest first. One entry per task.
 
 ---
 
+## [2026-12-12] TASK-008 — Make the app deployable: trust-proxy setting and deploy guide
+
+### Summary
+Closed the gaps found when planning a deployment: the sign-in rate limit would have been shared by all users behind a proxy, and the same-origin requirement for the cookie had no written solution. Backend tests pass, lint clean. **Not deployed or tested on a live host.**
+
+### What was done
+- `TRUST_PROXY` setting (`Backend/src/config.js`, `src/app.js`, `.env.example`) and 3 tests.
+- "Deploying" section in the root `README.md` (Atlas, Render, Vercel rewrite, checks to do after deploying, free-tier note).
+- DEC-037; corrected stale lines in `docs/ARCHITECTURE.md` section 6.
+- Follow-up (same day): recommended `TRUST_PROXY` starts at 1 (fail-safe) with a live test to raise it; blank `PORT=` or `TRUST_PROXY=` now means unset.
+- Not done on purpose: a `vercel.json` (needs the real API URL), and the git author (your own git config).
+
+### How it was done
+```mermaid
+flowchart LR
+  U[Browser] -->|/api, one origin| V[Vercel rewrite]
+  V -->|X-Forwarded-For| R[Render proxy]
+  R --> A[Express: trust proxy = 2]
+  A --> M[(MongoDB Atlas)]
+```
+
+### Risks
+- The hop count and the cookie behaviour through the rewrite must be checked on the live site (DEC-037).
+- Free tiers on Render, Vercel and Atlas have their own terms and limits; check them before relying on them.
+
+---
+
 ## [2026-12-11] TASK-007 — ESLint for `Backend/`
 
 ### Summary
