@@ -43,7 +43,7 @@ You need Node.js (developed on v26) and MongoDB running locally.
 
 **1. Backend** (in `Backend/`)
 ```bash
-cp .env.example .env        # then fill in the values below
+cp .env.example .env        # then fill in the values below. `npm run dev` and `npm run seed` read this file
 npm install
 npm run seed                # loads all 65 products
 npm run dev                 # API on http://localhost:4000
