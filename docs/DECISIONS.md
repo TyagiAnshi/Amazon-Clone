@@ -13,6 +13,75 @@ Newest first. Never delete a record. Mark old ones `Superseded by DEC-###` inste
 
 ---
 
+## DEC-050 — Mobile layout: collapsible filters and stacked pages
+- **Date:** 2026-12-12
+- **Status:** Accepted (owner asked for a mobile pass; the approach is assumed)
+- **Related task:** TASK-021
+
+### Decision
+- **Checked at 390 px wide** in a real browser on 13 pages, by measuring sideways overflow. Three pages overflowed: Customer Service (by 694 px), Amazon Pay (119) and Grocery (37). After the fixes all 13 measure 0.
+- **Cause and fix.** The "stack on mobile" rules for Amazon Pay and Customer Service sat above the desktop rules in `App.css`, so the desktop rules won. The phone rules now live in one block at the end of the file. Stacked grids use `minmax(0, 1fr)` so wide content shrinks. The Grocery top menu scrolls sideways.
+- **Filters collapse.** `components/FilterPanel.jsx` wraps the filter sidebar of Search, Grocery and Coupons. Under 800 px CSS hides it behind a "Show filters" button, so products are not pushed far down the page. On wide screens the button is hidden and the panel is always shown.
+- Smaller tiles, banner and Amazon Pay tiles on phones.
+
+### Alternatives considered
+- A bottom sheet or full-screen filter dialog (more code and focus handling).
+- Leaving filters open above results (what it did before).
+
+### Consequences
+- The page is tested only at 390 px and the desktop sizes already used; tablets between are covered by the same breakpoints but not measured one by one.
+- The cart panel stays hidden under 1100 px, as before.
+
+---
+
+## DEC-049 — Order cancellation and verified-purchase reviews
+- **Date:** 2026-12-12
+- **Status:** Accepted (owner chose "cancel only"; the verified rule is assumed)
+- **Related tasks:** TASK-020
+- **Related:** DEC-035 (server-priced orders, no transactions), DEC-044 (coupons)
+
+### Decision
+- **Order status.** `Order.status` is `placed` (default; orders made before this field count as placed) or `cancelled`, plus `cancelledAt`. `publicOrder` returns `status`.
+- **Cancel.** `POST /api/orders/:id/cancel` (owner only; a bad, unknown or someone else's id is "not found"). One atomic update flips `placed` to `cancelled`; only the call that flips it puts the stock back (`giveBack`), so repeated or simultaneous requests restore it once. A second cancel just returns the cancelled order. Any placed order can be cancelled: the demo has no shipped or delivered state.
+- **Coupons.** A cancelled order no longer counts as using a coupon, on the server (`couponsUsed`) and in the shop (`usedCoupons`), so the shopper can use it again.
+- **Shop.** The order page has Cancel order with a confirmation ("Yes, cancel order" or "Keep order"); the order page and list show a red "Cancelled".
+- **Returns are not built:** there is no delivery state to return from.
+- **Verified purchase.** `Review.verified` is set by the server each time a review is saved: true when the writer has a not-cancelled order containing the product. The request cannot set it (unknown fields are rejected). The shop shows the badge only for a real review with `verified`. The generated sample reviews no longer say "Verified Purchase", because they are not purchases (they did before, and real reviews did not).
+
+### Alternatives considered
+- Cancel plus a return request after 7 days (records only; nothing to refund).
+- Computing "verified" on every read (more queries; a later cancel would change old reviews).
+- Reversing the status flip if the stock restore fails (more code; a stuck state is worse than a logged error).
+
+### Consequences
+- With no transactions, a crash right after the status flip could leave stock unrestored; the error is logged (as in DEC-035).
+- A review stays verified if the order is cancelled after the review was saved, until the review is saved again.
+
+---
+
+## DEC-048 — Search page: sort and filters in the page, shared filter data
+- **Date:** 2026-12-12
+- **Status:** Accepted (owner asked for search sorting and filters; the details are assumed)
+- **Related task:** TASK-019
+- **Related:** DEC-041, DEC-042 (the same filter function and groups)
+
+### Decision
+- **Sort** (select above the results): Featured (catalogue order), Price low to high, Price high to low, Avg. customer review, Biggest discount. `sortProducts` in `src/utils/productFilter.js` is pure, returns a new array, keeps the order of equal items, and treats an unknown key as Featured.
+- **Filters** (left sidebar, like Grocery and Coupons): Department (the categories found by the search), Customer Reviews, Price buckets, Discount, Coupons only, and Clear filters. They use the existing `filterProducts`.
+- **Shared data:** `priceBuckets` and `discountSteps` moved from `data/grocery.js` to the new `data/filters.js`, together with the sort options.
+- **State lives in the page**, not in the URL, and resets for each new search (`key={q}`), so a filter for one search never hides results of the next. Sorting and filters apply to the catalogue in the browser.
+- The "No results" page still shows when the words match nothing; a filter that matches nothing shows an inline message with Clear filters.
+
+### Alternatives considered
+- Keeping sort and filters in the URL (shareable links, more code).
+- Sorting and filtering on the server (needs the shop to load products from the API first).
+
+### Consequences
+- A sorted or filtered view cannot be shared as a link.
+- Department options come from the search words, so they never offer an empty department.
+
+---
+
 ## DEC-047 — "All" side menu and a closable cart panel
 - **Date:** 2026-12-12
 - **Status:** Assumed (not confirmed): the owner gave screenshots and no options; Claude applied the earlier choice to list only entries that work (DEC-046)

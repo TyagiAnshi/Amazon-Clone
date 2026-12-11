@@ -11,3 +11,12 @@ export const filterProducts = (items, f) =>
     && p.price >= f.minPrice && p.price <= f.maxPrice
     && discountPercent(p) >= f.minDiscount
     && (!f.coupon || couponPercent(p) > 0))
+
+const by = {
+  'price-asc': (a, b) => a.price - b.price,
+  'price-desc': (a, b) => b.price - a.price,
+  rating: (a, b) => b.rating - a.rating,
+  discount: (a, b) => discountPercent(b) - discountPercent(a),
+}
+// Returns a new array; an unknown key (or "featured") keeps the catalogue order. Equal items keep their order.
+export const sortProducts = (items, key) => (by[key] ? [...items].sort(by[key]) : items)

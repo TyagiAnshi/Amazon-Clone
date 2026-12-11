@@ -2,8 +2,8 @@ import { couponPercent, couponPrice } from '../data/coupons'
 import { getProduct } from '../data/products'
 import { maxQty } from '../utils/pricing'
 
-// Products this shopper already got a coupon for (the server allows one use per product)
-export const usedCoupons = (s) => new Set(s.orders.flatMap((o) => o.items.filter((i) => i.couponPercent > 0).map((i) => i.id)))
+// Products this shopper already got a coupon for (the server allows one use per product; a cancelled order does not count)
+export const usedCoupons = (s) => new Set(s.orders.filter((o) => o.status !== 'cancelled').flatMap((o) => o.items.filter((i) => i.couponPercent > 0).map((i) => i.id)))
 export const cartLines = (s) => {
   const used = usedCoupons(s)
   return s.cart.map((l) => ({ product: getProduct(l.id), qty: l.qty })).filter((l) => l.product).map((l) => ({ ...l, off: couponPercent(l.product, used), pay: couponPrice(l.product, used) }))

@@ -670,3 +670,122 @@ describe('All menu and closable cart panel', () => {
     expect(screen.getByRole('complementary', { name: 'Your cart' })).toBeTruthy()
   })
 })
+
+describe('search sorting and filters', () => {
+  const first = () => screen.getAllByRole('article')[0].textContent
+  const sortBy = (value) => fireEvent.change(screen.getByLabelText('Sort by'), { target: { value } })
+
+  it('sorts by price and by rating', async () => {
+    renderAt('/search')
+    await screen.findByRole('heading', { name: `${products.length} products` })
+    sortBy('price-asc')
+    const cheapest = [...products].sort((a, b) => a.price - b.price)[0]
+    expect(first()).toContain(cheapest.title)
+    sortBy('price-desc')
+    expect(first()).toContain([...products].sort((a, b) => b.price - a.price)[0].title)
+    sortBy('rating')
+    expect(first()).toContain([...products].sort((a, b) => b.rating - a.rating)[0].title)
+  })
+
+  it('filters by department, reviews, price and coupons, shows an empty message, and clears', async () => {
+    renderAt('/search')
+    await screen.findByRole('heading', { name: `${products.length} products` })
+    click('Laptops', 'radio')
+    const laptops = products.filter((p) => p.category === 'Laptops')
+    expect(screen.getAllByRole('article')).toHaveLength(laptops.length)
+    expect(screen.getByRole('heading', { name: `${laptops.length} products` })).toBeTruthy()
+
+    click('Under ₹100', 'radio')
+    expect(screen.getByRole('status').textContent).toBe('No products match these filters.')
+    click('Clear filters')
+    expect(screen.getAllByRole('article')).toHaveLength(products.length)
+
+    click('4 Stars & Up', 'radio')
+    expect(screen.getAllByRole('article')).toHaveLength(products.filter((p) => p.rating >= 4).length)
+  })
+
+  it('starts fresh for a new search and says when nothing matches the words', async () => {
+    const router = renderAt('/search?q=laptop')
+    await screen.findByRole('heading', { name: /results? for “laptop”/ })
+    sortBy('price-desc')
+    router.navigate('/search?q=watch')
+    await screen.findByRole('heading', { name: /for “watch”/ })
+    expect(screen.getByLabelText('Sort by').value).toBe('featured')
+    router.navigate('/search?q=zzzz')
+    expect(await screen.findByRole('heading', { name: 'No results found' })).toBeTruthy()
+  })
+})
+
+describe('order cancellation and verified reviews', () => {
+  const boughtAirPods = { id: 'OD7', date: '2026-12-01T10:00:00.000Z', payment: 'cod', status: 'placed', address, items: [{ id: 1, qty: 1, price: 56905, couponPercent: 5 }] }
+
+  it('cancels an order after a confirmation, marks it cancelled, and frees its coupon', async () => {
+    renderAt('/orders/OD7', { signedIn: true, orders: [boughtAirPods] })
+    await screen.findByRole('heading', { name: /Order # OD7/ })
+    click('Cancel order')
+    expect(server.world.calls).not.toContain('POST /orders/OD7/cancel') // asks first
+    click('Keep order')
+    expect(screen.queryByRole('group', { name: 'Confirm cancel' })).toBeNull()
+    click('Cancel order')
+    click('Yes, cancel order')
+    expect(await screen.findByText('Cancelled')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Cancel order' })).toBeNull()
+    cleanup()
+
+    renderAt('/product/1', { signedIn: true, orders: [{ ...boughtAirPods, status: 'cancelled' }] })
+    expect(await screen.findByText(/5% off is applied at checkout/)).toBeTruthy() // not "already used"
+  })
+
+  it('shows Cancelled in the order list and shows the server\'s message if cancelling fails', async () => {
+    renderAt('/orders', { signedIn: true, orders: [{ ...boughtAirPods, status: 'cancelled' }] })
+    await screen.findByRole('heading', { name: 'Your Orders' })
+    expect(screen.getByText('Cancelled')).toBeTruthy()
+    cleanup()
+
+    renderAt('/orders/OD7', { signedIn: true, orders: [boughtAirPods] })
+    await screen.findByRole('heading', { name: /Order # OD7/ })
+    server.failNext('POST', /cancel$/, 404, 'NOT_FOUND', 'Order not found.')
+    click('Cancel order')
+    click('Yes, cancel order')
+    expect((await screen.findByRole('alert')).textContent).toBe('Order not found.')
+    expect(screen.queryByText('Cancelled')).toBeNull()
+  })
+
+  it('marks only real reviews from buyers as Verified Purchase, never the generated samples', async () => {
+    renderAt('/product/1', { signedIn: true, orders: [boughtAirPods] })
+    await screen.findByText('Hello, Asha')
+    expect(screen.queryByText('Verified Purchase')).toBeNull() // generated samples are not purchases
+    click('Write a product review')
+    fill('Rating (1-5)', '5')
+    fill('Headline', 'Great sound')
+    fireEvent.change(screen.getByLabelText('Your review'), { target: { value: 'Loved every minute of it' } })
+    click('Submit review')
+    await screen.findByText('Great sound')
+    expect(screen.getAllByText('Verified Purchase')).toHaveLength(1)
+    cleanup()
+
+    renderAt('/product/2', { signedIn: true })
+    await screen.findByText('Hello, Asha')
+    click('Write a product review')
+    fill('Rating (1-5)', '4')
+    fill('Headline', 'Fine watch')
+    fireEvent.change(screen.getByLabelText('Your review'), { target: { value: 'Does what it says well' } })
+    click('Submit review')
+    await screen.findByText('Fine watch')
+    expect(screen.queryByText('Verified Purchase')).toBeNull()
+  })
+})
+
+describe('filter panel on small screens', () => {
+  it('has a Show filters button that toggles the panel, on search, grocery and coupons', async () => {
+    for (const path of ['/search', '/grocery', '/coupons']) {
+      renderAt(path)
+      const toggle = await screen.findByRole('button', { name: 'Show filters' })
+      expect(toggle.getAttribute('aria-expanded')).toBe('false')
+      fireEvent.click(toggle)
+      expect(screen.getByRole('button', { name: 'Hide filters' }).getAttribute('aria-expanded')).toBe('true')
+      expect(screen.getByRole('complementary', { name: 'Filters' }).className).toContain('open')
+      cleanup()
+    }
+  })
+})

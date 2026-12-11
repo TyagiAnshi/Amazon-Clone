@@ -12,7 +12,7 @@ A single-page web app that imitates the Amazon.in storefront. The React app talk
 | Home, product, search, section pages, 404 | Built (catalogue is static in the frontend) |
 | Register, sign-in, account, cart, wish list, checkout, orders, reviews | Built, backed by the API (DEC-028, DEC-032 to DEC-036) |
 | Backend API | Built in `Backend/`; run against MongoDB 9.0.9 and driven from a real browser on 2026-12-10 |
-| Frontend reading products from the API; real payments; "verified purchase" checks; refresh tokens or session revoke | Not built |
+| Frontend reading products from the API; real payments; refresh tokens or session revoke | Not built |
 
 ```mermaid
 flowchart LR
@@ -97,7 +97,7 @@ Source root: `Frontend/Amazon-Clone/src/`
 | `src/routes/cart.js` | `GET /api/cart`, `POST /api/cart/items` (add one or many), `PUT` and `DELETE /api/cart/items/:productId` |
 | `src/routes/wishlist.js` | `GET /api/wishlist`, `PUT` and `DELETE /api/wishlist/:productId` |
 | `src/routes/addresses.js` | `GET`, `POST /api/addresses`, `PUT /api/addresses/:id/default`, `DELETE /api/addresses/:id` (saved delivery addresses, at most 10, DEC-046) |
-| `src/routes/orders.js` | `POST /api/orders`, `GET /api/orders`, `GET /api/orders/:id` (owner only) |
+| `src/routes/orders.js` | `POST /api/orders`, `GET /api/orders`, `GET /api/orders/:id` and `POST /api/orders/:id/cancel` (owner only; cancel restores stock once, DEC-049) |
 | `src/routes/reviews.js` | `GET` (public) and `PUT` (signed in) `/api/products/:productId/reviews` |
 | `src/cart.js`, `src/rules.js` | Cart rules (caps, merge, concurrent-edit retry), shared limits and validators |
 | `src/middleware/` | `auth.js` (token cookie, `requireAuth`), `errors.js` (`HttpError`, one error shape) |

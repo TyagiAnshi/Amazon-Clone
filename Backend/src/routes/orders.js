@@ -10,10 +10,12 @@ import { PAYMENTS, addressBody, couponFor, maxQty, paidPrice } from '../rules.js
 
 const orderBody = z.strictObject({ payment: z.enum(PAYMENTS), address: addressBody })
 
+const ORDER_ID = /^OD[0-9A-F]{12}$/
+
 // Not a secret: access is checked by owner, not by knowing the id
 const newOrderId = () => `OD${randomBytes(6).toString('hex').toUpperCase()}`
 
-const publicOrder = (o) => ({ id: o.orderId, date: o.createdAt.toISOString(), items: o.items.map((i) => ({ id: i.productId, title: i.title, qty: i.qty, price: i.price, couponPercent: i.couponPercent ?? 0 })), payment: o.payment, address: o.address })
+const publicOrder = (o) => ({ id: o.orderId, date: o.createdAt.toISOString(), items: o.items.map((i) => ({ id: i.productId, title: i.title, qty: i.qty, price: i.price, couponPercent: i.couponPercent ?? 0 })), payment: o.payment, address: o.address, status: o.status ?? 'placed' })
 
 // Takes `qty` units off the stock only if enough are left. Standalone MongoDB has no transactions, so a failure
 // part-way through puts back what was already taken (see placeOrder).
@@ -27,7 +29,8 @@ const giveBack = (taken) => Promise.all(taken.map(({ productId, qty }) => Produc
 
 // Products in `ids` this shopper already got a coupon for, read from their past orders
 const couponsUsed = async (userId, ids) => {
-  const orders = await Order.find({ user: userId, items: { $elemMatch: { productId: { $in: ids }, couponPercent: { $gt: 0 } } } }, 'items').lean()
+  // a cancelled order does not use up the coupon
+  const orders = await Order.find({ user: userId, status: { $ne: 'cancelled' }, items: { $elemMatch: { productId: { $in: ids }, couponPercent: { $gt: 0 } } } }, 'items').lean()
   return new Set(orders.flatMap((o) => o.items.filter((i) => i.couponPercent > 0).map((i) => i.productId)))
 }
 
@@ -72,11 +75,23 @@ export default function orderRoutes() {
     }
   })
 
+  // Cancelling is one atomic step: only the call that flips the status puts the stock back, so repeated or simultaneous
+  // requests cannot restore it twice. Without transactions a crash after the flip could leave stock unrestored (DEC-035).
+  router.post('/:id/cancel', async (req, res) => {
+    const found = ORDER_ID.test(req.params.id) ? { orderId: req.params.id, user: req.userId } : null
+    if (!found) throw new HttpError(404, 'NOT_FOUND', 'Order not found.')
+    const cancelled = await Order.findOneAndUpdate({ ...found, status: { $ne: 'cancelled' } }, { $set: { status: 'cancelled', cancelledAt: new Date() } }, { returnDocument: 'after' })
+    if (cancelled) await giveBack(cancelled.items)
+    const order = cancelled ?? (await Order.findOne(found)) // already cancelled: answer with it again
+    if (!order) throw new HttpError(404, 'NOT_FOUND', 'Order not found.')
+    res.json({ order: publicOrder(order) })
+  })
+
   router.get('/', async (req, res) => res.json({ orders: (await Order.find({ user: req.userId }).sort({ createdAt: -1 }).limit(50)).map(publicOrder) }))
 
   // Looked up by id AND owner, so another user's order is simply "not found"
   router.get('/:id', async (req, res) => {
-    const order = /^OD[0-9A-F]{12}$/.test(req.params.id) ? await Order.findOne({ orderId: req.params.id, user: req.userId }) : null
+    const order = ORDER_ID.test(req.params.id) ? await Order.findOne({ orderId: req.params.id, user: req.userId }) : null
     if (!order) throw new HttpError(404, 'NOT_FOUND', 'Order not found.')
     res.json({ order: publicOrder(order) })
   })

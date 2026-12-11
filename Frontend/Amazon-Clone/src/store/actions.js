@@ -20,7 +20,8 @@ export function createActions(set) {
   // For buttons: shows a problem banner on failure and returns whether it worked
   const run = async (fn) => {
     try {
-      set({ problem: null, ...(await fn()) })
+      const patch = await fn()
+      set((s) => ({ problem: null, ...(typeof patch === 'function' ? patch(s) : patch) })) // a function sees the latest state
       return true
     } catch (err) {
       fail(err)
@@ -67,6 +68,10 @@ export function createActions(set) {
     add: (items) => run(async () => asCart(await api('/cart/items', { method: 'POST', body: { items } }))),
     setQty: (id, qty) => run(async () => asCart(qty < 1 ? await api(`/cart/items/${id}`, { method: 'DELETE' }) : await api(`/cart/items/${id}`, { method: 'PUT', body: { qty } }))),
     remove: (id) => run(async () => asCart(await api(`/cart/items/${id}`, { method: 'DELETE' }))),
+    cancelOrder: (id) => run(async () => {
+      const { order } = await api(`/orders/${id}/cancel`, { method: 'POST' })
+      return (s) => ({ orders: s.orders.map((o) => (o.id === id ? order : o)) })
+    }),
     // choosing a saved address also drops a pincode typed into the location window
     chooseAddress: (id) => run(async () => ({ ...(await api(`/addresses/${id}/default`, { method: 'PUT' })), pincode: '' })),
     removeAddress: (id) => run(() => api(`/addresses/${id}`, { method: 'DELETE' })),
