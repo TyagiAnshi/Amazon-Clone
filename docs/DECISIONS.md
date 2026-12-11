@@ -13,6 +13,27 @@ Newest first. Never delete a record. Mark old ones `Superseded by DEC-###` inste
 
 ---
 
+## DEC-055 — Phone header in two rows, account menu opens on hover only where hover exists
+- **Date:** 2026-12-12
+- **Status:** Accepted (owner asked for a tidier phone header and a one-tap account menu)
+- **Related task:** TASK-026
+- **Related:** DEC-050 (mobile pass)
+
+### Decision
+- At 760px and below the header is logo, account and cart on one row, then search, then "Deliver to" as one line (`App.css`, `components/Navbar.jsx`). "Returns & Orders" is hidden on phones because Your Orders is in the account page and menu. At 360px and below the logo shrinks and the cart shows only its icon and count (its accessible name is unchanged).
+- The account menu's `:hover` and `:focus-within` rules sit inside `@media (hover: hover)`. On a touch screen a tap now follows the link in one step instead of first opening the hover menu.
+- Also fixed earlier the same day: the Account page's `.thumbs` class clashed with the home page cards, so it became `.acct-thumbs`.
+
+### Alternatives considered
+- A tap-to-open account menu with JavaScript: more code and state for a menu the Account page already covers.
+- Keeping "Returns & Orders" on phones: forced a third header row or overflow at 360px.
+
+### Impact / risks
+- Phone users no longer see the "Buy it again" menu; they reach the same links from the Account page.
+- Checked at 390, 360 and 320px in a browser; not on a physical phone.
+
+---
+
 ## DEC-054 — Amazon Pay wallet: balance on the user, atomic changes, a statement list
 - **Date:** 2026-12-12
 - **Status:** Accepted (owner chose: wallet as a payment method when the balance covers the total, free demo top-ups with caps, refund on cancel, visible transactions)

@@ -7,10 +7,11 @@ import AccountMenu from './AccountMenu'
 import LocationModal from './LocationModal'
 import SideDrawer from './SideDrawer'
 
-function NavItem({ top, bottom, to }) {
+// `orders` is hidden on phones to keep the header to two rows; Your Orders stays in the account page and menu
+function NavItem({ top, bottom, to, className = '' }) {
   const Tag = to ? Link : 'div'
   return (
-    <Tag className="nav-item" to={to}>
+    <Tag className={`nav-item ${className}`} to={to}>
       <small>{top}</small>
       <b>{bottom}</b>
     </Tag>
@@ -48,7 +49,7 @@ export default function Navbar() {
           <button aria-label="Search">🔍</button>
         </form>
         <AccountMenu />
-        <NavItem top="Returns" bottom="& Orders" to="/orders" />
+        <NavItem top="Returns" bottom="& Orders" to="/orders" className="orders" />
         <Link to="/cart" className="cart" aria-label={`Cart, ${cartCount(state)} ${cartCount(state) === 1 ? 'item' : 'items'}`}>🛒 <b>Cart</b> <span>{cartCount(state)}</span></Link>
       </div>
       {menuOpen && <SideDrawer onClose={closeMenu} />}
