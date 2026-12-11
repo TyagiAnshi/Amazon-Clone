@@ -4,6 +4,37 @@ Newest first. One entry per task.
 
 ---
 
+## [2026-12-12] TASK-012 — Coupons page with filter sidebar
+
+### Summary
+New `/coupons` page with a left filter sidebar. Frontend 51 tests pass (6 new); lint and build clean; checked in a real browser. No backend change.
+
+### What was done
+- `pages/Coupons.jsx`, `data/coupons.js`, `data/couponFilters.js`, `utils/productFilter.js`.
+- `components/ProductCard.jsx`: optional `perk` slot above the price (used for the coupon line).
+- `pages/Product.jsx`: a line saying coupons are not applied at checkout.
+- `router.jsx`, `data/navigation.js` (Coupons links to `/coupons`), `App.css`.
+- Tests: the filter function, the coupon rule, the page (count, filters, clear, disabled groups, nav link) and the product-page note.
+- DEC-041; README and ARCHITECTURE updated.
+
+### How it was done
+```mermaid
+flowchart LR
+  N[Nav: Coupons] --> P[Coupons page]
+  D[(products.js)] -->|couponPercent id%4 > 0| C[couponProducts]
+  C --> F[filterProducts]
+  S[Sidebar: department, reviews, price, discount] -->|state| F
+  F --> G[Grid: You pay X with N% coupon]
+  X[Checkout] -.->|ignores coupons| G
+```
+
+### Risks
+- Coupon prices are not honoured at checkout (labelled on the page and on product pages).
+- The disabled filter groups are for looks only.
+- Sample coupon rule is an assumption (DEC-041).
+
+---
+
 ## [2026-12-12] TASK-011 — Amazon Pay hub and Customer Service page
 
 ### Summary

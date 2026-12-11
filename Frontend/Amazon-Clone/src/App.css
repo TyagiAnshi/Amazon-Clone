@@ -245,3 +245,20 @@ a.btn { text-decoration: none; }
 .cs-tile img { width: 56px; height: 56px; object-fit: contain; }
 .cs-tile span { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .cs-tile small { color: #565959; }
+
+/* Coupons page */
+.coupons { max-width: 1500px; margin: 0 auto; padding: 0 16px 24px; }
+.coupons h1 { margin: 12px 0; }
+.deal-menu { display: flex; gap: 24px; padding: 10px 0; border-bottom: 1px solid #ddd; font-size: 14px; }
+.deal-menu a[aria-current='page'] { font-weight: 700; }
+.coupons-layout { display: grid; grid-template-columns: 260px 1fr; gap: 20px; align-items: start; }
+.filters { display: flex; flex-direction: column; gap: 14px; font-size: 14px; }
+.filters fieldset { display: flex; flex-direction: column; gap: 6px; border: 0; padding: 0; }
+.filters legend { margin-bottom: 6px; font-size: 16px; font-weight: 700; }
+.filters input[type='range'] { width: 100%; }
+.filters details { border-top: 1px solid #ddd; padding-top: 8px; }
+.filters summary { margin-bottom: 6px; font-weight: 700; cursor: pointer; }
+.filters details label { display: flex; align-items: center; gap: 8px; margin: 4px 0; color: #565959; }
+.chip { display: inline-block; margin: 0 6px 6px 0; padding: 4px 10px; border: 2px solid #007185; border-radius: 6px; background: #fff; font-weight: 700; }
+.coupon { color: #b12704; font-size: 14px; }
+@media (max-width: 800px) { .coupons-layout { grid-template-columns: 1fr; } }

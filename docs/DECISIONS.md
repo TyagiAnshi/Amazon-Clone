@@ -13,6 +13,31 @@ Newest first. Never delete a record. Mark old ones `Superseded by DEC-###` inste
 
 ---
 
+## DEC-041 — Coupons page: display-only coupons, filters on the left
+- **Date:** 2026-12-12
+- **Status:** Accepted (owner chose each option when asked)
+- **Related task:** TASK-012
+- **Related:** DEC-035 (the server prices orders), DEC-040
+
+### Decision
+- **Page** `/coupons` (`src/pages/Coupons.jsx`), linked from the nav bar. Layout follows the owner's screenshot: deals menu, section pills, filter sidebar on the **left** (the owner wrote "right" but chose left when asked, since the cart strip already uses the right edge), product grid.
+- **Coupons are display only.** `src/data/coupons.js` gives a sample coupon by a fixed rule (`id % 4` picks 0, 5, 10 or 15 percent; 0 means no coupon), so about three in four products have one. The page shows "You pay X with N% coupon". **Checkout never applies a coupon**; the product page says so. The server still prices every order from its own data (DEC-035).
+- **Working filters:** Department (category), Customer Reviews (4 stars and up), Price (two range sliders), Discount (minimum percent). They are one pure function, `filterProducts` in `src/utils/productFilter.js`, tested on its own. "Filtered by" chips and "Clear Filters" appear when a filter is active.
+- **Not connected, shown disabled:** the 14 groups from the owner's pasted Amazon Gift Cards list (Brands, Recipient, Occasion, Seller, Language, and so on) in `src/data/couponFilters.js`. Our products have no such attributes. The sidebar says they are not connected. Repeated names in the paste were listed once.
+- **Menu and pills:** only links that work (Today's Deals, Coupons; Grocery, Mobiles, Electronics, Bestsellers, Coupons). Gift Cards and Prime stay removed (DEC-039).
+
+### Alternatives considered
+- Real coupons applied by the server at checkout (new pricing rule and order fields).
+- Gift-card products so the pasted groups work (a new catalogue category, much more data).
+- Only filters that work, or full look with dead tabs.
+
+### Consequences
+- No backend or database change; nothing to re-seed.
+- A shopper can see a coupon price that checkout will not honour. The labels say so, and a real coupon system would need a new decision.
+- The price slider range is linear from the cheapest to the dearest coupon product, so it is coarse for low prices.
+
+---
+
 ## DEC-040 — Amazon Pay hub is display only; Customer Service uses real orders
 - **Date:** 2026-12-12
 - **Status:** Accepted (owner chose these options)

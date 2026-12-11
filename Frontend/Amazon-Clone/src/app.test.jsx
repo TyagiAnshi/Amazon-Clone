@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { couponProducts } from './data/coupons'
 import { products } from './data/products'
 import { routes } from './router'
 import StoreProvider from './store/StoreProvider'
@@ -448,5 +449,55 @@ describe('Amazon Pay and Customer Service', () => {
     renderAt('/customer-service')
     expect(await screen.findByRole('heading', { name: 'Hi, there' })).toBeTruthy()
     expect(screen.getAllByRole('link', { name: 'Sign in' })).toHaveLength(2)
+  })
+})
+
+describe('Coupons page', () => {
+  it('lists products with a coupon price and links from the navigation bar', async () => {
+    renderAt('/')
+    expect((await screen.findByRole('link', { name: 'Coupons' })).getAttribute('href')).toBe('/coupons')
+    cleanup()
+
+    renderAt('/coupons')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Coupons' })).toBeTruthy()
+    expect(screen.getAllByRole('article')).toHaveLength(couponProducts.length)
+    expect(screen.getAllByText(/with \d+% coupon/)).toHaveLength(couponProducts.length)
+    expect(screen.getByRole('status').textContent).toBe(`${couponProducts.length} results`)
+  })
+
+  it('narrows results with department, reviews and sliders, and clears the filters', async () => {
+    renderAt('/coupons')
+    await screen.findByRole('heading', { level: 1, name: 'Coupons' })
+    const count = () => screen.getByRole('status').textContent
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Smartphones' }))
+    const smartphones = couponProducts.filter((p) => p.category === 'Smartphones').length
+    expect(count()).toBe(`${smartphones} ${smartphones === 1 ? 'result' : 'results'}`)
+    expect(screen.getByText('Smartphones', { selector: '.chip' })).toBeTruthy()
+
+    fireEvent.change(screen.getByLabelText('Minimum discount'), { target: { value: '100' } })
+    expect(count()).toBe('0 results')
+    expect(screen.getByText('No coupons match these filters.')).toBeTruthy()
+
+    click('Clear Filters')
+    expect(count()).toBe(`${couponProducts.length} results`)
+    expect(screen.queryByText('Filtered by')).toBeNull()
+
+    fireEvent.change(screen.getByLabelText('Maximum price'), { target: { value: '100' } })
+    expect(screen.getAllByRole('article').length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('article').length).toBeLessThan(couponProducts.length)
+  })
+
+  it('shows the filter groups that are not connected to data as disabled', async () => {
+    renderAt('/coupons')
+    await screen.findByRole('heading', { level: 1, name: 'Coupons' })
+    expect(screen.getByText('Recipient')).toBeTruthy()
+    expect(screen.getByRole('checkbox', { name: 'Diwali' }).disabled).toBe(true)
+    expect(screen.getByText(/not connected to products in the demo/)).toBeTruthy()
+  })
+
+  it('says on the product page that coupons are not applied at checkout', async () => {
+    renderAt('/product/1')
+    expect(await screen.findByText(/Coupons are not applied at checkout in this demo/)).toBeTruthy()
   })
 })

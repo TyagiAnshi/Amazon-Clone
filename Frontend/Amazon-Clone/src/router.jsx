@@ -8,6 +8,7 @@ import AmazonPay from './pages/AmazonPay'
 import Cart from './pages/Cart'
 import Checkout from './pages/Checkout'
 import Collection from './pages/Collection'
+import Coupons from './pages/Coupons'
 import CustomerService from './pages/CustomerService'
 import Home from './pages/Home'
 import Login from './pages/Login'
@@ -29,6 +30,7 @@ export const routes = [
       { path: 'search', element: <Search /> },
       { path: 'c/:slug', element: <Collection /> },
       { path: 'amazon-pay', element: <AmazonPay /> },
+      { path: 'coupons', element: <Coupons /> },
       {
         // these pages depend on who is signed in, so they wait for the server's answer first
         element: <WaitForSession />,

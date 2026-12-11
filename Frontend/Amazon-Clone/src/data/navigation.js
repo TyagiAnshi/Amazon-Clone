@@ -17,7 +17,7 @@ export const groceryTabs = [
 // A section without `list` has no products in this demo yet; one with `to` is a page of its own
 export const sections = [
   { slug: 'deals', label: 'Today’s Deals', list: () => sortedBy(discountPercent) },
-  { slug: 'coupons', label: 'Coupons' },
+  { slug: 'coupons', label: 'Coupons', to: '/coupons' },
   { slug: 'amazon-pay', label: 'Amazon Pay', to: '/amazon-pay' },
   { slug: 'grocery', label: 'Grocery', list: () => inCategories('Groceries'), tabs: groceryTabs },
   { slug: 'mobiles', label: 'Mobiles', list: () => inCategories('Smartphones', 'Mobile Accessories', 'Tablets') },

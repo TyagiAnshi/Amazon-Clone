@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { getReviews, ratingBreakdown, ratingCount } from '../data/reviews'
+import { couponPercent, couponPrice, couponProducts } from '../data/coupons'
 import { products } from '../data/products'
 import { formatPrice } from './formatPrice'
 import { discountPercent, maxQty } from './pricing'
+import { filterProducts, NO_FILTER } from './productFilter'
 import { EMAIL, validate, without } from './validate'
 
 describe('validate', () => {
@@ -74,5 +76,28 @@ describe('catalogue data', () => {
       expect(p.mrp).toBeGreaterThan(p.price)
       expect(p.gallery.length).toBeGreaterThan(0)
     }
+  })
+})
+
+describe('coupons and product filters', () => {
+  it('gives about three in four products a sample coupon, always a real saving', () => {
+    expect(couponProducts.length).toBeGreaterThan(products.length / 2)
+    expect(couponProducts.length).toBeLessThan(products.length)
+    for (const p of couponProducts) expect(couponPrice(p)).toBeLessThan(p.price)
+    expect(couponPercent({ id: 4 })).toBe(0)
+  })
+
+  it('applies every active filter, and none by default', () => {
+    expect(filterProducts(products, NO_FILTER)).toHaveLength(products.length)
+    const laptops = filterProducts(products, { ...NO_FILTER, category: 'Laptops' })
+    expect(laptops.length).toBeGreaterThan(0)
+    expect(laptops.every((p) => p.category === 'Laptops')).toBe(true)
+    expect(filterProducts(products, { ...NO_FILTER, minRating: 4 }).every((p) => p.rating >= 4)).toBe(true)
+    const cheap = filterProducts(products, { ...NO_FILTER, maxPrice: 100 })
+    expect(cheap.length).toBeGreaterThan(0)
+    expect(cheap.every((p) => p.price <= 100)).toBe(true)
+    expect(filterProducts(products, { ...NO_FILTER, minPrice: 90000 }).every((p) => p.price >= 90000)).toBe(true)
+    expect(filterProducts(products, { ...NO_FILTER, minDiscount: 101 })).toHaveLength(0)
+    expect(filterProducts(products, { ...NO_FILTER, category: 'Laptops', maxPrice: 1 })).toHaveLength(0)
   })
 })
