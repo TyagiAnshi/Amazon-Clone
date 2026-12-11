@@ -102,7 +102,9 @@ describe('products', () => {
 
   it('filters groceries by subcategory, and an unknown or injected value matches nothing', async () => {
     const dairy = (await request(app).get('/api/products').query({ category: 'Groceries', subcategory: 'dairy-eggs' })).body.products
-    expect(dairy.map((p) => p.title).sort()).toEqual(['Eggs', 'Ice Cream', 'Milk'])
+    expect(dairy.map((p) => p.title).sort()).toEqual(['Eggs', 'Milk'])
+    const frozen = (await request(app).get('/api/products').query({ subcategory: 'frozen' })).body.products
+    expect(frozen.map((p) => p.title)).toContain('Ice Cream')
     expect(dairy.every((p) => p.subcategory === 'dairy-eggs')).toBe(true)
     expect((await request(app).get('/api/products').query({ subcategory: 'nope' })).body.products).toHaveLength(0)
     expect((await request(app).get('/api/products?subcategory[$ne]=x')).body.products).toHaveLength(products.length)
