@@ -1,26 +1,26 @@
 # Architecture
-_Last updated: 2026-12-10 (TASK-003)_
+_Last updated: 2026-12-10 (TASK-006)_
 
 > Backfilled from the code on 2026-12-10. The git repository has no history for this project (see section 8), so everything here comes from reading the code and the build sessions. Anything inferred and not confirmed by the owner is marked **Assumed**.
 
 ## 1. System overview
 
-A single-page web app that imitates the Amazon.in storefront. It runs only in the browser. There is **no backend and no database**. Cart, wish list, demo accounts and orders are saved in the browser's `localStorage` (DEC-021). All product data is a static JavaScript file. Product photos are loaded from a public image host.
+A single-page web app that imitates the Amazon.in storefront. The React app talks to an Express + MongoDB API in `Backend/` (DEC-032). Accounts, cart, wish list, orders and user reviews live on the server. The product catalogue used for display is still a static JavaScript file in the frontend, and the server holds its own copy (loaded by the seed script) for prices and stock. Product photos are loaded from a public image host.
 
 | Area | Status |
 |---|---|
-| Home, product, search, section pages, cart, wish list, checkout, orders, register, sign-in, account, 404 | Built (browser only) |
-| Write a product review (signed-in, one per product) | Built (DEC-026) |
-| Backend API, database, real sign-in, orders, payments | Not built. It will live in a new top-level `Backend/` folder next to `Frontend/` (DEC-019). The folder does not exist yet. The stack (a Node/Express + MongoDB backend was only **proposed**) is not decided. |
+| Home, product, search, section pages, 404 | Built (catalogue is static in the frontend) |
+| Register, sign-in, account, cart, wish list, checkout, orders, reviews | Built, backed by the API (DEC-028, DEC-032 to DEC-036) |
+| Backend API | Built in `Backend/`; run against MongoDB 9.0.9 and driven from a real browser on 2026-12-10 |
+| Frontend reading products from the API; real payments; "verified purchase" checks; refresh tokens or session revoke | Not built |
 
 ```mermaid
 flowchart LR
     U["User / Browser"] --> SPA["React SPA (Vite)"]
     SPA --> DATA["Static data: products.js, reviews.js"]
-    SPA <--> LS[("localStorage: amazon-clone:v1")]
     SPA -->|"image requests"| CDN["cdn.dummyjson.com (product photos)"]
-    SPA -.->|"planned, not built"| API["Backend API (Backend/ folder)"]
-    API -.-> DB[("Database")]
+    SPA -->|"/api (Vite proxy in dev), cookie"| API["Express API (Backend/)"]
+    API --> DB[("MongoDB: users, products, orders, reviews")]
 ```
 
 ## 2. Components
@@ -33,7 +33,7 @@ Source root: `Frontend/Amazon-Clone/src/`
 | `main.jsx` | Mounts the app with `RouterProvider` | `src/main.jsx` |
 | `router` | Route table (`routes` is exported for tests); root error page; 404 route | `src/router.jsx` |
 | `App` | Shared layout: `Navbar`, save-failed warning, current page (`Outlet`), footer, scroll restore | `src/App.jsx` |
-| `StoreProvider` | Holds app state (section 5), saves it, syncs other tabs | `src/store/StoreProvider.jsx` |
+| `StoreProvider` | Holds the signed-in user, cart, wish list and orders; loads them from the API at start | `src/store/StoreProvider.jsx` |
 
 ### Routes
 | URL | Page | Notes |
@@ -44,7 +44,7 @@ Source root: `Frontend/Amazon-Clone/src/`
 | `/c/:slug` | `Collection` | Section page from `src/data/navigation.js` (DEC-024) |
 | `/cart` | `Cart` | Lines, quantity, remove, subtotal, checkout link |
 | `/wishlist` | `Wishlist` | Saved products |
-| `/login`, `/register` | `Login`, `Register` | Demo accounts, no passwords stored (DEC-022) |
+| `/login`, `/register` | `Login`, `Register` | Call the API; the server hashes passwords (DEC-028) |
 | `/account` | `Account` | Profile and sign-out. Redirects itself when signed out. |
 | `/checkout`, `/orders`, `/orders/:id` | `Checkout`, `Orders`, `OrderDetail` | Behind `RequireAuth` (DEC-023). Only the owner opens an order. |
 | anything else | `Notice` | "Page not found" |
@@ -64,9 +64,9 @@ Source root: `Frontend/Amazon-Clone/src/`
 | `Img` | `<img>` wrapper: lazy loading, no referrer, placeholder on load error |
 | `Notice` | Full-page message used for 404, errors and empty states |
 | `CartLine`, `CartSidebar` | Cart row (quantity, remove) and the product-page sidebar |
-| `ReviewForm` | Rating, headline and text form; saves via `review/save` |
+| `ReviewForm` | Rating, headline and text form; saves through the API |
 | `Field`, `AuthForm` | Labelled input with error; shared sign-in/register form |
-| `RequireAuth` | Layout route that sends signed-out users to `/login` and back |
+| `RequireAuth`, `WaitForSession` | Layout routes: wait for the server to say who is signed in, then send signed-out users to `/login` and back |
 
 ### Data, helpers, styles
 | Item | Responsibility | Location |
@@ -75,10 +75,66 @@ Source root: `Frontend/Amazon-Clone/src/`
 | `getReviews`, `ratingBreakdown`, `ratingCount` | Generated sample reviews and rating numbers (deterministic per product) | `src/data/reviews.js` |
 | `formatPrice` | Formats rupees with Indian digit grouping | `src/utils/formatPrice.js` |
 | `usePageTitle`, `useReturnPath` | Tab title; safe "go back after sign-in" path | `src/hooks/` |
-| `store/*` | `reducer`, `selectors`, `sanitize`, context, `useStore` | `src/store/` |
-| `validate`, `pricing`, `ids`, `formatDate`, `storage` | Form checks, discount and stock limits, order ids, dates, safe storage access | `src/utils/` |
-| Tests | 55 tests (`npm test`), beside the code as `*.test.js(x)` | `src/` |
+| `store/*` | `actions` (API calls and failure handling), `selectors`, context, `useStore` | `src/store/` |
+| `api/client.js` | `api()` fetch wrapper, `ApiError`, `formErrors()` | `src/api/` |
+| `validate`, `pricing`, `formatDate`, `formatPrice` | Form checks, discount and stock limits, dates, prices | `src/utils/` |
+| Tests | 37 tests (`npm test`): 26 page flows against a fake of the API (`src/test/fakeApi.js`) and 11 helper/data tests | `src/` |
 | Styles | `index.css` is a small reset. `App.css` holds all component styles. | `src/index.css`, `src/App.css` |
+
+## 2b. Backend (`Backend/`)
+| File | Responsibility |
+|---|---|
+| `src/server.js` | Loads config, connects to MongoDB, listens, shuts down cleanly |
+| `src/app.js` | Builds the Express app: helmet, CORS allow-list, 10 kb JSON limit, cookies, routes, error handler |
+| `src/config.js` | Validates environment variables with `zod`; names bad ones, never prints values |
+| `src/routes/auth.js` | `POST /api/auth/register`, `/login`, `/logout`; `GET /api/auth/me` |
+| `src/routes/products.js` | `GET /api/products?q=&category=`, `GET /api/products/:id` |
+| `src/routes/cart.js` | `GET /api/cart`, `POST /api/cart/items` (add one or many), `PUT` and `DELETE /api/cart/items/:productId` |
+| `src/routes/wishlist.js` | `GET /api/wishlist`, `PUT` and `DELETE /api/wishlist/:productId` |
+| `src/routes/orders.js` | `POST /api/orders`, `GET /api/orders`, `GET /api/orders/:id` (owner only) |
+| `src/routes/reviews.js` | `GET` (public) and `PUT` (signed in) `/api/products/:productId/reviews` |
+| `src/cart.js`, `src/rules.js` | Cart rules (caps, merge, concurrent-edit retry), shared limits and validators |
+| `src/middleware/` | `auth.js` (token cookie, `requireAuth`), `errors.js` (`HttpError`, one error shape) |
+| `src/models/` | `User` (hash hidden by default; embedded cart and wish list), `Product`, `Order`, `Review` |
+| `scripts/seed.js` | Loads the 16 products (DEC-031). Run with `npm run seed`. |
+| `src/app.test.js`, `src/features.test.js` | 36 tests using an in-memory MongoDB |
+
+```mermaid
+sequenceDiagram
+    actor C as Client
+    participant A as Express app
+    participant Z as zod
+    participant DB as MongoDB
+    C->>A: POST /api/auth/login {email, password}
+    A->>A: rate limit, helmet, CORS, JSON limit
+    A->>Z: validate body (strict)
+    alt invalid
+        A-->>C: 400 INVALID_INPUT
+    else valid
+        A->>DB: find user by email (with hash)
+        A->>A: argon2 verify (dummy hash if no user)
+        alt no user or wrong password
+            A-->>C: 401 BAD_CREDENTIALS (same message)
+        else ok
+            A-->>C: 200 user + httpOnly token cookie
+        end
+    end
+```
+
+Data model on the server:
+```mermaid
+erDiagram
+    USER ||--o{ ORDER : places
+    USER ||--o{ REVIEW : writes
+    PRODUCT ||--o{ REVIEW : "has"
+    USER { string name string email string passwordHash array cart array wishlist }
+    PRODUCT { int id string title int price int mrp float rating string category int stock array gallery }
+    ORDER { string orderId string payment object address array items }
+    REVIEW { int productId int stars string headline string body }
+```
+`USER.cart` is a list of `{productId, qty}` and `USER.wishlist` a list of product ids. `ORDER.items` keep the title and price at order time. `REVIEW` has a unique index on (product, user).
+
+Environment variables: `MONGODB_URI`, `JWT_SECRET`, `CLIENT_ORIGIN`, optional `PORT` (see `Backend/.env.example`).
 
 ## 3. Key flows
 
@@ -177,31 +233,36 @@ Prices are in Indian rupees. `REVIEW` rows are generated at render time by `getR
 ## 5. State changes
 
 ### 5.1 App store
-One reducer holds everything, saved under `amazon-clone:v1`. Data read back is validated by `sanitize` (DEC-021).
+The server is the source of truth (DEC-032). The store holds a copy: `{ ready, problem, user, cart: [{id, qty}], wishlist, orders }`. Nothing is saved in the browser.
 
 ```mermaid
-flowchart LR
-    UI["Component"] -->|"dispatch(action)"| RED["reducer (pure)"]
-    RED --> ST["state"]
-    ST --> UI
-    ST -->|"write on change"| LS[("localStorage")]
-    LS -->|"load at start, storage event"| SAN["sanitize"]
-    SAN --> ST
+sequenceDiagram
+    participant C as Component
+    participant A as actions.js
+    participant S as API
+    participant P as StoreProvider state
+    Note over P,S: at start
+    P->>S: GET /auth/me
+    alt signed in
+        P->>S: GET /cart, /wishlist, /orders
+        S-->>P: user, cart, wish list, orders
+    else 401 (not signed in)
+        P->>P: user stays empty
+    end
+    P->>P: ready = true
+    Note over C,S: a change
+    C->>A: add / setQty / remove / wish
+    A->>S: request with cookie
+    alt ok
+        S-->>A: new cart or wish list
+        A->>P: replace local copy, clear problem
+    else 401
+        A->>P: sign out locally, "session expired"
+    else other error or no network
+        A->>P: show problem banner, keep old data
+    end
 ```
-
-```mermaid
-erDiagram
-    STATE ||--o{ CART_LINE : cart
-    STATE ||--o{ USER : users
-    STATE ||--o{ ORDER : orders
-    USER ||--o{ ORDER : "email"
-    ORDER ||--|{ ORDER_ITEM : items
-    CART_LINE { string id int qty }
-    USER { string name string email }
-    ORDER { string id string email string date string payment object address }
-    ORDER_ITEM { string id int qty int price }
-```
-`STATE` also holds `reviews` (productId, email, name, stars, headline, body, date; one per person per product), `wishlist` (product ids) and `session` (signed-in email or null). Cart lines keep no price; order items keep the price at order time.
+Forms (sign in, register, checkout, review) call `signIn`, `register`, `placeOrder`, `saveReview`, which throw, and show the message with `formErrors()` next to the field or above the button. Signed-out visitors who press a cart, wish list or review button are sent to `/login` and back (`useRequireSignIn`, DEC-033).
 
 ### 5.2 Checkout
 ```mermaid
@@ -212,8 +273,10 @@ flowchart TD
     B -- Yes --> C["Checkout form"]
     C --> D{"Valid address and payment?"}
     D -- No --> C
-    D -- Yes --> E["placeOrder: snapshot prices, clear cart"]
-    E --> F["/orders/:id with placed banner"]
+    D -- Yes --> E["POST /api/orders: address + payment only"]
+    E --> G{"Server: claim cart, price from database, take stock"}
+    G -- refused --> H["Message shown, form kept, cart reloaded"]
+    G -- ok --> F["/orders/:id with placed banner"]
 ```
 
 ### 5.3 Local component state
@@ -243,8 +306,11 @@ stateDiagram-v2
 Other local state (all components): gallery active image (`Gallery`), selected quantity (`BuyBox`), ticked items (`FrequentlyBought`), scroll edge flags (`Row`). The product page uses `key={product.id}` so this state resets when the product changes.
 
 ## 6. Security model
-- **Auth:** demo only (DEC-022). Only name and email are stored; passwords are format-checked and never saved. Protected pages use `RequireAuth`; this is not real security.
-- **Stored data:** treated as untrusted. `sanitize` drops bad JSON, unknown ids, bad quantities and broken orders. No card data is ever collected (DEC-023).
+- **Auth:** argon2 password hashes, HS256 token in an httpOnly sameSite cookie, strict input validation, rate limit on register and login, CORS limited to `CLIENT_ORIGIN` (DEC-028, DEC-029).
+- **Route guards in the frontend** (`RequireAuth`) are only for convenience. Every protected API route checks the cookie itself and denies by default.
+- **Prices and stock** are always taken from the database, never from the browser (DEC-035). Orders are readable only by their owner. Review author names come from the account.
+- **No card data** is ever collected (DEC-023).
+- **Cookie and CORS:** in development the Vite proxy makes the API same-origin. A deployment must do the same or configure CORS with credentials for the exact frontend origin.
 - **Redirects:** the after-sign-in path must start with `/` and not `//`.
 - **Secrets:** none in the code. No environment variables are used.
 - **Cross-site scripting:** all user-controlled text (search term, URL id) is rendered through React text nodes. There is no `dangerouslySetInnerHTML`. Tested with `<img src=x onerror=...>` as a search term and `<script>` as a product id.
@@ -258,6 +324,8 @@ Other local state (all components): gallery active image (`Gallery`), selected q
 | Service | Purpose | Failure handling |
 |---|---|---|
 | `cdn.dummyjson.com` | Product photos (`thumbnail.webp`, `1.webp`, and so on). The file list was checked on 2026-12-10: 53 URLs returned HTTP 200. | `Img` replaces a failed image with an inline "Image unavailable" SVG. The browser's default timeout applies. No retry. |
+| MongoDB | Users, products, orders and reviews for the backend | Connection timeout 5 seconds; start-up fails with a clear message if it cannot connect |
+| Backend API (`/api`) | Everything about the signed-in user | `api()` times out after 10 seconds, turns every failure into one `ApiError` with a user-safe message, never retries automatically (a repeated cart or order request could apply twice) |
 | `dummyjson.com/products` API | Used **once by hand** to copy descriptions, stock, warranty and similar fields into `products.js`. Not called by the app. | Not applicable at runtime |
 
 ## 8. Repository notes (Assumed, not confirmed)

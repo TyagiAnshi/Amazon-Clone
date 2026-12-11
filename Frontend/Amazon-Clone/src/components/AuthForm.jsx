@@ -2,15 +2,22 @@ import { useState } from 'react'
 import { formValues, validate, without } from '../utils/validate'
 import Field from './Field'
 
-// Shared by Sign in and Register. onValid runs after the basic checks and may return extra field errors.
+// Shared by Sign in and Register. onValid runs after the basic checks (it may be async) and may return field errors.
 export default function AuthForm({ title, fields, rules, submitLabel, onValid, footer }) {
   const [errors, setErrors] = useState({})
+  const [busy, setBusy] = useState(false)
 
-  const onSubmit = (e) => {
+  const onSubmit = async (e) => {
     e.preventDefault()
     const values = formValues(e.currentTarget)
     const found = validate(rules, values)
-    setErrors(Object.keys(found).length ? found : (onValid(values) ?? {}))
+    if (Object.keys(found).length) return setErrors(found)
+    setBusy(true)
+    try {
+      setErrors((await onValid(values)) ?? {})
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -21,7 +28,8 @@ export default function AuthForm({ title, fields, rules, submitLabel, onValid, f
         {fields.map(({ name, label, ...input }) => (
           <Field key={name} name={name} label={label} error={errors[name]} maxLength={128} required {...input} />
         ))}
-        <button className="btn">{submitLabel}</button>
+        {errors.form && <p className="error" role="alert">{errors.form}</p>}
+        <button className="btn" disabled={busy}>{submitLabel}</button>
         {footer}
       </form>
     </main>

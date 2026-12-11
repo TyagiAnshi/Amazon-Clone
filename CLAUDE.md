@@ -5,14 +5,15 @@ Standing rules for every session in this repo. Read this file fully before doing
 ---
 
 ## 1. Project context
-- **Project:** Amazon Clone, a learning project: an Amazon.in-style online store (frontend only for now; backend planned, not built)
-- **Stack:** React 19, Vite 8, react-router-dom 7, plain CSS, JavaScript, ESLint 10. Node v26 / npm 11 locally. No backend or database yet.
+- **Project:** Amazon Clone, a learning project: an Amazon.in-style online store (React frontend in `Frontend/` talking to an Express + MongoDB API in `Backend/`)
+- **Stack:** React 19, Vite 8, react-router-dom 7, plain CSS, JavaScript, ESLint 10. Node v26 / npm 11 locally. Backend: Node + Express + MongoDB.
 - **Key folders:**
   - `Frontend/Amazon-Clone/src/` – application code
-  - `Backend/` – all backend code and data (planned, not created yet, see DEC-019). Nothing backend-related goes in `Frontend/`.
+  - `Backend/` – all backend code and data (Express + MongoDB API, see DEC-019 and DEC-027; setup in `Backend/README.md`). Nothing backend-related goes in `Frontend/`.
   - `tests/` – tests (none yet; tests sit beside the code in `src/` as `*.test.js(x)`, see DEC-020)
   - `docs/` – documentation (decision log lives here)
-- **Run (from `Frontend/Amazon-Clone/`):** `npm install` · `npm run dev` · test: `npm test` · `npm run lint` · `npm run build`
+- **Run backend (from `Backend/`):** `npm install` · `npm run dev` · `npm test` · `npm run lint` (DEC-030). Needs MongoDB and `.env` (see `Backend/.env.example`).
+- **Run frontend (from `Frontend/Amazon-Clone/`):** `npm install` · `npm run dev` · test: `npm test` · `npm run lint` · `npm run build`
 - **Off-limits without asking:** `.env*`, `infra/`, DB migrations already applied, CI config
 
 ---

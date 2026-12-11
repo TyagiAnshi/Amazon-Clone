@@ -13,9 +13,211 @@ Newest first. Never delete a record. Mark old ones `Superseded by DEC-###` inste
 
 ---
 
+## DEC-036 — Reviews are stored on the server, one per person per product
+- **Date:** 2026-12-10
+- **Status:** Assumed (not confirmed)
+- **Related task:** TASK-006
+- **Supersedes:** DEC-026 (storage part)
+
+### Decision
+`Backend/src/models/Review.js` with a unique index on (product, user). `GET /api/products/:productId/reviews` is public; `PUT` needs sign-in, validates (stars 1-5 whole number, headline 3-80, text 10-1000, unknown fields rejected) and replaces the user's earlier review. The author name comes from the account, never from the request. Responses carry no email or user id. The frontend shows server reviews first, without "Verified Purchase", above the generated samples (DEC-016). If loading fails, the page says so.
+
+### Consequences
+- Reviews still do not change the product's average rating.
+- "Verified purchase" is not checked against orders yet.
+
+---
+
+## DEC-035 — Orders are priced by the server; stock is taken atomically with a rollback
+- **Date:** 2026-12-10
+- **Status:** Accepted (owner chose "reduce stock atomically"); details Assumed
+- **Related task:** TASK-006
+- **Supersedes:** DEC-023 (client-built orders)
+
+### Context
+A client must never decide prices. Two buyers can race for the last unit, and a button can be pressed twice. Standalone MongoDB (the local install) has no multi-document transactions.
+
+### Options considered
+| Option | Pros | Cons |
+|---|---|---|
+| A. Claim the cart atomically, take stock with conditional updates, roll back by hand on failure | Works on standalone MongoDB; no double orders; no overselling | A crash mid-way could leave stock taken without an order |
+| B. MongoDB transactions | Cleaner guarantees | Needs a replica set, not what is installed |
+| C. Do not reduce stock | Simplest | Same item sellable forever |
+
+### Decision
+Chose **A** in `Backend/src/routes/orders.js`. `POST /api/orders` accepts only `payment` and `address` (unknown fields are rejected). It:
+1. **Claims the cart** with one atomic update (`findOneAndUpdate`, empty the cart, bump the version). Only one of two simultaneous requests gets the items; the other gets "cart is empty". The version bump makes a cart edit that is in flight retry.
+2. Reads prices and titles from the database.
+3. Takes stock per item with `updateOne({ stock >= qty }, $inc -qty)`.
+4. Creates the order with the title and price as they were then.
+5. On any failure: puts stock back, merges the claimed lines back into the cart (even for items that have since sold out, so the user can see why), and returns 409 or 400.
+
+Address rules match the frontend form. Order ids are random (`OD` plus 12 hex) and only identify; access is by owner (another user's order is "not found"). Payment is still only a recorded choice, no card data.
+
+### Consequences
+- Tests cover double-submit (exactly one order), two buyers for the last unit (one order, stock put back for the loser, cart returned), price changes after ordering, and cross-user access.
+- Residual risk: a server crash between taking stock and creating the order leaves stock reduced with no order and an emptied cart. Transactions (replica set) would remove this.
+
+---
+
+## DEC-034 — Cart and wish list live inside the user record
+- **Date:** 2026-12-10
+- **Status:** Assumed (not confirmed)
+- **Related task:** TASK-006
+
+### Options considered
+| Option | Pros | Cons |
+|---|---|---|
+| A. Embedded arrays on `User` (`cart: [{productId, qty}]`, `wishlist: [productId]`) | One read, atomic updates, no extra collections | Document grows with the cart (capped at 100 lines) |
+| B. Separate `Cart` and `Wishlist` collections | Tidy separation | More queries and indexes for little gain |
+
+### Decision
+Chose **A**. Cart changes read, change and save the user with Mongoose `optimisticConcurrency`; a simultaneous edit fails the save and is retried up to 3 times, then answers 409 (no change is silently lost; tested). The wish list uses `$addToSet` and `$pull`, which are atomic and safe to repeat. Limits: 10 per product or the stock, 100 cart lines, 100 wish-list items. Endpoints: `GET/POST /api/cart(/items)`, `PUT/DELETE /api/cart/items/:productId`, `GET /api/wishlist`, `PUT/DELETE /api/wishlist/:productId`. The cart stores no prices.
+
+---
+
+## DEC-033 — Signed-out visitors must sign in to use the cart, wish list and reviews
+- **Date:** 2026-12-10
+- **Status:** Accepted (owner chose this over a guest cart)
+- **Related task:** TASK-006
+
+### Decision
+Pressing Add to cart, Buy Now, Add all, Wish List or Write a review while signed out sends the visitor to Sign in with the page as the return path (`useRequireSignIn`). The click is not replayed after sign-in. Alternative not built: a guest cart in the browser merged at sign-in (more code, more edge cases). This differs from Amazon.in, which allows guest carts.
+
+---
+
+## DEC-032 — The frontend uses the server as the source of truth
+- **Date:** 2026-12-10
+- **Status:** Accepted (owner chose "user data via the API, catalogue stays static"); details Assumed
+- **Related task:** TASK-006
+- **Supersedes:** DEC-021 (browser storage), DEC-022 (demo accounts); works with DEC-028
+
+### Options considered
+| Option | Pros | Cons |
+|---|---|---|
+| A. User data through the API; product catalogue stays in `products.js` | Much smaller change; product pages stay instant | Two copies of the catalogue until products also load from the API |
+| B. Everything through the API, including products | One source | Touches nearly every page and test |
+
+### Decision
+Chose **A**. Files: `src/api/client.js` (`api()` with same-origin cookies, 10-second timeout, one `ApiError`, `formErrors()` for forms; no automatic retries, because repeating a cart or order request could apply it twice), `src/store/actions.js`, `src/store/StoreProvider.jsx`, `src/hooks/useRequireSignIn.js`, `src/components/WaitForSession.jsx`.
+- At start the app asks `GET /api/auth/me`, then loads cart, wish list and orders. Pages that depend on the sign-in state wait for that answer (`WaitForSession`), so there is no early redirect or "empty cart" flash.
+- Every change waits for the server and then replaces the local copy with the server's answer. Failures show in a banner (buttons) or beside the field (forms). A 401 during use signs the user out locally with "Your session has expired". An unreachable server shows a message and product browsing still works.
+- In development Vite proxies `/api` to `http://localhost:4000` (`vite.config.js`), so the browser sees one origin and the cookie needs no CORS exception. A production deployment must serve both under one origin or add a reverse proxy.
+- Removed: `localStorage` persistence, `sanitize`, the reducer actions and `utils/storage.js` and `utils/ids.js`. Their 23 tests (reducer 14, sanitize 9) were deleted because the code they tested no longer exists. Cross-tab sync was dropped; another tab sees changes after a reload.
+
+### Consequences
+- Tests use a small fake of the API (`src/test/fakeApi.js`) following the same contract. The real rules are tested in `Backend/`. The full stack was also driven in a real browser against MongoDB on 2026-12-10.
+- Two catalogue copies exist (frontend `products.js`, database). Prices charged always come from the database.
+- `/api/auth/me` returns 401 when nobody is signed in, so browsers log a red network line at start. Expected, not an error.
+
+---
+
+## DEC-031 — Seed script reuses the frontend's catalogue file
+- **Date:** 2026-12-10
+- **Status:** Assumed (not confirmed)
+- **Related task:** TASK-005
+
+### Context
+The API needs the same 16 products the frontend shows.
+
+### Options considered
+| Option | Pros | Cons |
+|---|---|---|
+| A. `Backend/scripts/seed.js` imports `Frontend/.../data/products.js` | One source of truth; no copy to drift | Backend reads a frontend file (read only, no code changes there) |
+| B. Copy the data into `Backend/` | Backend stands alone | Two copies that can differ |
+
+### Decision
+Chose **A**. The seed upserts by `id`, so running it twice is safe. When the frontend reads from the API, the data should move into `Backend/` and the frontend file can go.
+
+### Consequences
+- Seed only works inside this repo layout. Test setup uses the same file.
+
+---
+
+## DEC-030 — Backend packages and test approach
+- **Date:** 2026-12-10
+- **Status:** Accepted (owner approved the package list in the plan)
+- **Related task:** TASK-005
+
+### Context
+`CLAUDE.md` requires approval for dependencies and tests for behaviour.
+
+### Decision
+Runtime: `express` 5, `mongoose` 9, `argon2`, `zod` 4, `helmet`, `cors`, `express-rate-limit`, `jsonwebtoken`, `cookie-parser`. Dev: `vitest`, `supertest`, `mongodb-memory-server`. Each is current on npm with no deprecation notice; `npm audit` reports 0 vulnerabilities.
+
+Tests run against an in-memory MongoDB (`mongodb-memory-server`), so they need no installed database and never touch real data. `argon2` and `mongodb-memory-server` have install scripts; `argon2` was checked to work (hash and verify).
+
+### Alternatives considered
+- `bcrypt` instead of `argon2` (also fine; argon2 is the newer recommendation).
+- Testing against a real local MongoDB (needs an install, risks real data).
+
+### Consequences
+- The first test run downloads a MongoDB binary.
+- **ESLint added 2026-12-11 (TASK-007):** `eslint`, `@eslint/js`, `globals` as dev dependencies, matching the frontend's major versions. `Backend/eslint.config.js` uses the recommended rules with Node globals; `npm run lint` is clean. One targeted `eslint-disable-next-line` sits on `errorHandler` in `src/middleware/errors.js`, because Express needs the unused 4th argument `next` to treat it as an error handler.
+
+---
+
+## DEC-029 — API shape, one error format, validation on every input
+- **Date:** 2026-12-10
+- **Status:** Assumed (not confirmed)
+- **Related task:** TASK-005
+
+### Decision
+All routes sit under `/api`. Errors always look like `{ "error": { "code", "message" } }` (`fields` is added for validation errors). Statuses: 400 invalid input, 401 not signed in, 404 not found, 409 duplicate email, 429 rate limited, 500 unexpected (message is generic; the technical message goes to the log).
+
+- `zod` checks every body and query. Bodies use `strictObject`, so unknown fields such as `isAdmin` are rejected.
+- Product ids must match `^[1-9]\d{0,8}$` before any query.
+- Search text is escaped before use in a regular expression, so `.*` matches literally.
+- Body limit is 10 kb. Product lists are capped at 100.
+- Express 5's default query parser ignores `q[$ne]=x`, and repeated keys become arrays that `zod` rejects, so operators cannot reach MongoDB (tested).
+- Models use Mongoose schemas; no query is built from strings.
+
+---
+
+## DEC-028 — Auth: argon2 hashes, signed token in an httpOnly cookie
+- **Date:** 2026-12-10
+- **Status:** Assumed (not confirmed)
+- **Related task:** TASK-005
+- **Replaces:** DEC-022 (done in DEC-032)
+
+### Options considered
+| Option | Pros | Cons |
+|---|---|---|
+| A. JWT in an httpOnly, sameSite=lax cookie | Page scripts cannot read it; works with fetch `credentials: "include"` | Needs CORS with credentials; no server-side revoke |
+| B. JWT in `localStorage` / bearer header | Simple | Any XSS can steal it |
+| C. Server sessions in the database | Can revoke | More code and a sessions collection |
+
+### Decision
+Chose **A**. Token: HS256, 7 days, subject is the user id, secret from `JWT_SECRET` (at least 32 characters, checked at start-up). Cookie is `secure` in production. Passwords are hashed with argon2 (8 to 128 characters). Email is lower-cased and unique. Login gives the same message for an unknown email and a wrong password, and hashes a dummy value so timing is similar. Register and login allow 20 tries per IP per 15 minutes. Logout clears the cookie.
+
+### Consequences
+- Registering reveals whether an email exists (409). Accepted for usability; rate limited.
+- A stolen token works until it expires (no revoke). Sessions in the database would fix this later.
+- The frontend must call with `credentials: "include"` and be served from `CLIENT_ORIGIN`.
+- CSRF: `sameSite=lax` plus JSON-only bodies. No state-changing GET routes exist.
+
+---
+
+## DEC-027 — Backend stack: Node, Express, MongoDB (Mongoose), plain JavaScript
+- **Date:** 2026-12-10
+- **Status:** Accepted (owner chose Express + MongoDB)
+- **Related task:** TASK-005
+- **Resolves:** the open stack question in DEC-019
+
+### Options considered
+Node + Express + PostgreSQL, Node + Express + SQLite (owner chose MongoDB).
+
+### Decision
+`Backend/` is an ES-module Node app: `src/app.js` builds the app from a config object, `src/server.js` starts it, `src/config.js` validates environment variables, `src/db.js` connects with a 5-second timeout. Secrets come only from environment variables; `.env.example` lists names without values. Server stops cleanly on SIGINT/SIGTERM. Plain JavaScript, matching the frontend (DEC-001; typing rule deviation stays).
+
+### Consequences
+- MongoDB must be installed or hosted before `npm start` works. Installed locally via Homebrew (`mongodb-community` 9.0.9) on 2026-12-10; this also upgraded Node to 26.15.0.
+
+---
+
 ## DEC-026 — Product reviews are saved in the browser, one per person per product
 - **Date:** 2026-12-10
-- **Status:** Accepted (owner asked to fix the open "review button" item); details Assumed
+- **Status:** Partly superseded by DEC-036 (reviews are now stored on the server; the form rules still apply)
 - **Related task:** TASK-004
 - **Updates:** DEC-025 (the review form is now built)
 
@@ -93,7 +295,7 @@ Chose **A**. `src/data/navigation.js` lists the sections. Today's Deals sorts by
 
 ## DEC-023 — Checkout and orders
 - **Date:** 2026-12-10
-- **Status:** Accepted (owner chose "Checkout flow" and "Orders, Register, Account"); details Assumed
+- **Status:** Partly superseded by DEC-035 (orders are now built and priced by the server; the form rules, no card data and owner-only access still apply)
 - **Related task:** TASK-003
 
 ### Context
@@ -121,7 +323,7 @@ Chose **B**. `src/pages/Checkout.jsx` validates a delivery address (Indian mobil
 
 ## DEC-022 — Demo accounts without password storage
 - **Date:** 2026-12-10
-- **Status:** Assumed (not confirmed)
+- **Status:** Superseded by DEC-028 and DEC-032
 - **Related task:** TASK-003
 
 ### Context
@@ -148,7 +350,7 @@ Chose **C**. `Register` keeps `{ name, email }`. `Login` signs in when the email
 
 ## DEC-021 — App state in one reducer, saved in the browser, checked when read
 - **Date:** 2026-12-10
-- **Status:** Assumed (not confirmed); limits Accepted (owner asked for saving across refreshes)
+- **Status:** Superseded by DEC-032 (was: Assumed; limits Accepted)
 - **Related task:** TASK-003
 
 ### Context

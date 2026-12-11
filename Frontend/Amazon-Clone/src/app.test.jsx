@@ -3,34 +3,52 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { routes } from './router'
 import StoreProvider from './store/StoreProvider'
+import { installFakeApi } from './test/fakeApi'
 
-const KEY = 'amazon-clone:v1'
-const seed = (data) => localStorage.setItem(KEY, JSON.stringify(data))
+const asha = { name: 'Asha Rao', email: 'asha@example.com' }
+let server
 
-function renderAt(path) {
+// `signedIn` starts the fake server with Asha signed in; other options seed her data
+function renderAt(path, { signedIn = false, ...data } = {}) {
+  server = installFakeApi({ user: signedIn ? asha : null, ...data })
+  return openAt(path)
+}
+// opens another page load against the same server (like a refresh)
+function openAt(path) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   render(<StoreProvider><RouterProvider router={router} /></StoreProvider>)
   return router
 }
 const click = (name, role = 'button') => fireEvent.click(screen.getByRole(role, { name }))
 const fill = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
-const headerCart = (n) => screen.getByRole('link', { name: `Cart, ${n} ${n === 1 ? 'item' : 'items'}` })
+const headerCart = (n) => screen.findByRole('link', { name: `Cart, ${n} ${n === 1 ? 'item' : 'items'}` })
 
 beforeEach(() => {
-  localStorage.clear()
   window.scrollTo = () => {}
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 describe('cart', () => {
-  it('adds from a product page, then shows in the header, sidebar and cart page', async () => {
-    renderAt('/product/1')
+  it('sends a signed-out visitor to Sign in when they try to add, then back to the product', async () => {
+    const router = renderAt('/product/1')
     await screen.findByRole('heading', { name: 'Apple AirPods Max' })
-    expect(headerCart(0)).toBeTruthy()
+    click('Add to cart')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
+    expect(router.state.location.state.from).toBe('/product/1')
+    expect(server.world.calls).not.toContain('POST /cart/items')
+  })
+
+  it('adds from a product page, then shows in the header, sidebar and cart page', async () => {
+    renderAt('/product/1', { signedIn: true })
+    await screen.findByRole('heading', { name: 'Apple AirPods Max' })
+    await headerCart(0)
     expect(screen.queryByRole('complementary', { name: 'Your cart' })).toBeNull()
 
     click('Add to cart')
-    expect(headerCart(1)).toBeTruthy()
+    await headerCart(1)
     expect(screen.getByRole('status').textContent).toContain('Added to cart')
     expect(screen.getByRole('complementary', { name: 'Your cart' })).toBeTruthy()
 
@@ -40,83 +58,101 @@ describe('cart', () => {
   })
 
   it('changes quantity, updates the subtotal and removes the last item', async () => {
-    seed({ cart: [{ id: 1, qty: 1 }] })
-    renderAt('/cart')
+    renderAt('/cart', { signedIn: true, cart: [{ productId: 1, qty: 1 }] })
     await screen.findByRole('heading', { name: 'Shopping Cart' })
 
     click('Increase quantity of Apple AirPods Max')
-    expect(headerCart(2)).toBeTruthy()
+    await headerCart(2)
     expect(screen.getAllByText('₹1,19,800').length).toBeGreaterThan(0)
 
     click('Decrease quantity of Apple AirPods Max')
+    await headerCart(1)
     click('Remove Apple AirPods Max')
     expect(await screen.findByRole('heading', { name: 'Your cart is empty' })).toBeTruthy()
-    expect(headerCart(0)).toBeTruthy()
+    await headerCart(0)
   })
 
   it('stops at the stock limit', async () => {
-    renderAt('/product/13') // only 1 in stock
+    renderAt('/product/13', { signedIn: true }) // only 1 in stock
     await screen.findByRole('heading', { name: 'Apple MagSafe Battery Pack' })
     expect(screen.getByText('Only 1 left in stock')).toBeTruthy()
     click('Add to cart')
-    expect(screen.getByRole('button', { name: 'Add to cart' }).disabled).toBe(true)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add to cart' }).disabled).toBe(true))
     expect(screen.getByRole('status').textContent).toContain('Maximum quantity')
   })
 
   it('Buy Now adds the item and opens the cart', async () => {
-    const router = renderAt('/product/1')
+    const router = renderAt('/product/1', { signedIn: true })
     await screen.findByRole('heading', { name: 'Apple AirPods Max' })
     click('Buy Now')
     await screen.findByRole('heading', { name: 'Shopping Cart' })
     expect(router.state.location.pathname).toBe('/cart')
-    expect(headerCart(1)).toBeTruthy()
+    await headerCart(1)
   })
 
   it('Add all adds each ticked item once', async () => {
-    renderAt('/product/8')
+    renderAt('/product/8', { signedIn: true })
     await screen.findByRole('heading', { name: 'Lenovo Yoga 920 Laptop' })
     click('Add all 3 to Cart')
-    expect(headerCart(3)).toBeTruthy()
+    await headerCart(3)
   })
 })
 
-describe('saved data', () => {
+describe('server data and failures', () => {
   it('keeps the cart after the page is reloaded', async () => {
-    renderAt('/product/1')
+    renderAt('/product/1', { signedIn: true })
     await screen.findByRole('heading', { name: 'Apple AirPods Max' })
     click('Add to cart')
-    cleanup() // closes the page; the browser storage stays
-    renderAt('/cart')
+    await headerCart(1)
+    cleanup() // closes the page; the server still has the cart
+    openAt('/cart')
     await screen.findByRole('heading', { name: 'Shopping Cart' })
-    expect(headerCart(1)).toBeTruthy()
+    await headerCart(1)
   })
 
-  it('survives corrupted saved data by starting empty', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    localStorage.setItem(KEY, '{not json')
-    renderAt('/cart')
-    expect(await screen.findByRole('heading', { name: 'Your cart is empty' })).toBeTruthy()
-    expect(warn).toHaveBeenCalled()
-    warn.mockRestore()
+  it('waits for the server before deciding who is signed in (no early redirect on /account)', async () => {
+    const router = renderAt('/account', { signedIn: true })
+    await screen.findByRole('heading', { name: 'Your Account' })
+    expect(router.state.location.pathname).toBe('/account')
   })
 
-  it('ignores a tampered quantity', async () => {
-    seed({ cart: [{ id: 1, qty: 99999 }, { id: 424242, qty: 1 }] })
-    renderAt('/cart')
-    await screen.findByRole('heading', { name: 'Shopping Cart' })
-    expect(headerCart(10)).toBeTruthy()
+  it('shows a clear message and keeps the cart when the server refuses a change', async () => {
+    renderAt('/product/1', { signedIn: true })
+    await screen.findByRole('heading', { name: 'Apple AirPods Max' })
+    server.failNext('POST', /^\/cart\/items$/, 500, 'SERVER_ERROR', 'Something went wrong. Please try again.')
+    click('Add to cart')
+    expect((await screen.findByRole('alert')).textContent).toBe('Something went wrong. Please try again.')
+    await headerCart(0)
+    expect(screen.getByRole('status').textContent).not.toContain('Added')
+  })
+
+  it('tells the user when the server cannot be reached, and browsing still works', async () => {
+    server = installFakeApi({})
+    server.world.offline = true
+    openAt('/')
+    expect((await screen.findByRole('alert')).textContent).toContain('can’t reach the server')
+    expect(screen.getAllByRole('article').length).toBeGreaterThan(0) // products are still shown
+  })
+
+  it('signs the user out locally when the session has expired', async () => {
+    renderAt('/product/1', { signedIn: true })
+    await screen.findByRole('heading', { name: 'Apple AirPods Max' })
+    await screen.findByText('Hello, Asha')
+    server.failNext('POST', /^\/cart\/items$/, 401, 'UNAUTHENTICATED', 'Please sign in.')
+    click('Add to cart')
+    expect((await screen.findByRole('alert')).textContent).toContain('session has expired')
+    expect(screen.getByText('Hello, sign in')).toBeTruthy()
   })
 })
 
 describe('accounts and checkout', () => {
   it('sends a signed-out visitor from checkout to Sign in', async () => {
-    seed({ cart: [{ id: 1, qty: 1 }] })
     const router = renderAt('/checkout')
     await screen.findByRole('heading', { name: 'Sign in' })
     expect(router.state.location.pathname).toBe('/login')
   })
 
-  it('checks the sign-in form and refuses an unknown email', async () => {
+  it('checks the sign-in form and shows the server’s message for a wrong password', async () => {
     renderAt('/login')
     await screen.findByRole('heading', { name: 'Sign in' })
     click('Sign in')
@@ -125,7 +161,7 @@ describe('accounts and checkout', () => {
     fill('Email', 'nobody@example.com')
     fill('Password', 'longenough1')
     click('Sign in')
-    expect(screen.getByRole('alert').textContent).toContain('couldn’t find an account')
+    expect((await screen.findByRole('alert')).textContent).toBe('Incorrect email or password.')
   })
 
   it('registers, signs out and signs back in', async () => {
@@ -137,17 +173,18 @@ describe('accounts and checkout', () => {
     fill('Re-enter password', 'different123')
     click('Create your account')
     expect(screen.getByRole('alert').textContent).toBe('Passwords do not match.')
+    expect(server.world.calls).not.toContain('POST /auth/register')
 
     fill('Re-enter password', 'longenough1')
     click('Create your account')
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
-    expect(screen.getByText('Hello, Asha')).toBeTruthy()
+    expect(await screen.findByText('Hello, Asha')).toBeTruthy()
 
     router.navigate('/account')
     await screen.findByRole('heading', { name: 'Your Account' })
     click('Sign out')
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
-    expect(screen.getByText('Hello, sign in')).toBeTruthy()
+    expect(await screen.findByText('Hello, sign in')).toBeTruthy()
 
     router.navigate('/login')
     await screen.findByRole('heading', { name: 'Sign in' })
@@ -155,24 +192,23 @@ describe('accounts and checkout', () => {
     fill('Password', 'longenough1')
     click('Sign in')
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
-    expect(screen.getByText('Hello, Asha')).toBeTruthy()
+    expect(await screen.findByText('Hello, Asha')).toBeTruthy()
   })
 
   it('refuses to register the same email twice', async () => {
-    seed({ users: [{ name: 'Asha', email: 'asha@example.com' }] })
-    renderAt('/register')
+    renderAt('/register', { signedIn: false })
+    server.world.users.push({ id: 'x', name: 'Asha', email: 'asha@example.com', password: 'longenough1' })
     await screen.findByRole('heading', { name: 'Create account' })
     fill('Your name', 'Other')
     fill('Email', 'ASHA@example.com')
     fill(/^Password/, 'longenough1')
     fill('Re-enter password', 'longenough1')
     click('Create your account')
-    expect(screen.getByRole('alert').textContent).toContain('already exists')
+    expect((await screen.findByRole('alert')).textContent).toContain('already exists')
   })
 
   it('places an order: validates the address, empties the cart, and lists the order', async () => {
-    seed({ cart: [{ id: 15, qty: 2 }], users: [{ name: 'Asha Rao', email: 'asha@example.com' }], session: 'asha@example.com' })
-    const router = renderAt('/checkout')
+    const router = renderAt('/checkout', { signedIn: true, cart: [{ productId: 15, qty: 2 }] })
     await screen.findByRole('heading', { name: 'Checkout' })
 
     click('Place your order')
@@ -188,6 +224,7 @@ describe('accounts and checkout', () => {
     fill('State', 'Uttar Pradesh')
     click('Place your order')
     expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(server.world.calls).not.toContain('POST /orders')
 
     fill('Mobile number', '9876543210')
     click('Place your order')
@@ -195,31 +232,47 @@ describe('accounts and checkout', () => {
     expect(screen.getByRole('status').textContent).toContain('Order placed')
     expect(screen.getByText('Cash on Delivery')).toBeTruthy()
     expect(screen.getByText('₹1,198')).toBeTruthy() // 2 x 599
-    expect(headerCart(0)).toBeTruthy()
+    await headerCart(0)
 
     router.navigate('/orders')
     await screen.findByRole('heading', { name: 'Your Orders' })
     expect(screen.getByText(/Order #/)).toBeTruthy()
   })
 
-  it('does not show one customer’s order to another', async () => {
-    const order = { id: 'ODX1', email: 'asha@example.com', date: '2026-12-10T10:00:00Z', payment: 'cod', items: [{ id: 1, qty: 1, price: 100 }], address: {} }
-    seed({ orders: [order], users: [{ name: 'Ravi', email: 'ravi@example.com' }, { name: 'Asha', email: 'asha@example.com' }], session: 'ravi@example.com' })
-    renderAt('/orders/ODX1')
+  it('shows the server’s reason when an order is refused, and keeps the form', async () => {
+    renderAt('/checkout', { signedIn: true, cart: [{ productId: 15, qty: 1 }] })
+    await screen.findByRole('heading', { name: 'Checkout' })
+    for (const [label, value] of [['Full name', 'Asha Rao'], ['Mobile number', '9876543210'], ['Pincode', '201309'], ['Flat, house no., street', '12 Park Road'], ['Town / City', 'Noida'], ['State', 'Uttar Pradesh']]) fill(label, value)
+    server.failNext('POST', /^\/orders$/, 409, 'OUT_OF_STOCK', 'An item in your cart is no longer available in that quantity.')
+    click('Place your order')
+    expect((await screen.findByRole('alert')).textContent).toContain('no longer available')
+    expect(screen.getByRole('heading', { name: 'Checkout' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Place your order' }).disabled).toBe(false) // the user can try again
+  })
+
+  it('shows "Order not found" for an order that is not in this user’s list', async () => {
+    renderAt('/orders/ODX1', { signedIn: true })
     expect(await screen.findByRole('heading', { name: 'Order not found' })).toBeTruthy()
   })
 })
 
 describe('wish list and navigation', () => {
   it('saves a product to the wish list and shows it there', async () => {
-    renderAt('/product/3')
+    renderAt('/product/3', { signedIn: true })
     await screen.findByRole('heading', { name: 'Faux Leather Backpack' })
     click('♡ Add to Wish List')
-    click('View your Wish List', 'link')
+    fireEvent.click(await screen.findByRole('link', { name: 'View your Wish List' })) // appears once the server has saved it
     await screen.findByRole('heading', { name: 'Your Wish List' })
     expect(screen.getAllByRole('link', { name: 'Faux Leather Backpack' }).length).toBeGreaterThan(0)
     click('Remove from list')
     expect(await screen.findByRole('heading', { name: 'Your Wish List is empty' })).toBeTruthy()
+  })
+
+  it('asks a signed-out visitor to sign in before using the wish list', async () => {
+    const router = renderAt('/product/3')
+    await screen.findByRole('heading', { name: 'Faux Leather Backpack' })
+    click('♡ Add to Wish List')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
   })
 
   it('opens real listings from the navigation bar and handles unknown or empty sections', async () => {
@@ -247,8 +300,6 @@ describe('wish list and navigation', () => {
 })
 
 describe('product reviews', () => {
-  const user = { name: 'Asha Rao', email: 'asha@example.com' }
-
   it('sends a signed-out visitor to sign in', async () => {
     const router = renderAt('/product/1')
     await screen.findByRole('heading', { name: 'Apple AirPods Max' })
@@ -257,12 +308,13 @@ describe('product reviews', () => {
   })
 
   it('validates, saves and shows a signed-in user’s review, replacing an older one', async () => {
-    seed({ users: [user], session: user.email })
-    renderAt('/product/1')
+    renderAt('/product/1', { signedIn: true })
     await screen.findByRole('heading', { name: 'Apple AirPods Max' })
+    await screen.findByText('Hello, Asha')
     click('Write a product review')
     click('Submit review')
     expect(screen.getAllByRole('alert').length).toBe(3)
+    expect(server.world.calls).not.toContain('PUT /products/1/reviews')
 
     fill('Rating (1-5)', '5')
     fill('Headline', 'Great sound')
@@ -278,5 +330,25 @@ describe('product reviews', () => {
     click('Submit review')
     expect(await screen.findByText('Updated view')).toBeTruthy()
     expect(screen.queryByText('Great sound')).toBeNull()
+  })
+
+  it('shows the server’s message when saving a review fails, and keeps what was typed', async () => {
+    renderAt('/product/1', { signedIn: true })
+    await screen.findByText('Hello, Asha')
+    click('Write a product review')
+    fill('Rating (1-5)', '5')
+    fill('Headline', 'Great sound')
+    fireEvent.change(screen.getByLabelText('Your review'), { target: { value: 'Loved every minute of it' } })
+    server.failNext('PUT', /reviews$/, 400, 'INVALID_INPUT', 'Some fields are invalid.', [{ field: 'headline', message: 'Add a headline (at least 3 characters).' }])
+    click('Submit review')
+    expect((await screen.findByRole('alert')).textContent).toContain('Add a headline')
+    expect(screen.getByLabelText('Your review').value).toBe('Loved every minute of it')
+  })
+
+  it('says so when other customers’ reviews cannot be loaded', async () => {
+    server = installFakeApi({})
+    server.failNext('GET', /reviews$/, 500, 'SERVER_ERROR', 'x')
+    openAt('/product/1')
+    expect(await screen.findByText(/could not be loaded/)).toBeTruthy()
   })
 })
