@@ -13,6 +13,33 @@ Newest first. Never delete a record. Mark old ones `Superseded by DEC-###` inste
 
 ---
 
+## DEC-037 — Production: the frontend host forwards `/api` to the API; proxy count is configurable
+- **Date:** 2026-12-12
+- **Status:** Accepted (owner asked to fix the deployment gaps after the options were listed)
+- **Related task:** TASK-008
+
+### Context
+Sign-in uses a `sameSite=lax` cookie and the client calls the relative path `/api/...`. In development the Vite proxy keeps the browser on one origin. A production host must do the same, or the cookie is not sent. Behind a proxy, Express also sees the proxy's IP unless told how many proxies to trust, so the sign-in rate limit would be shared by every visitor.
+
+### Decision
+1. **Same origin through a host rewrite** (Vercel `rewrites` or a Netlify `_redirects` 200 rule) that forwards `/api/*` to the API. No change to the cookie or the client. The steps are in the root `README.md` ("Deploying").
+2. **`TRUST_PROXY`** (integer 0 to 5, default 0) in `Backend/src/config.js`, applied with `app.set('trust proxy', ...)` in `Backend/src/app.js`. A number, never `true`, because `true` lets a client fake its IP through `X-Forwarded-For`. For Vercel rewrite to Render, **start at 1** (fail-safe: cannot be spoofed, worst case users share one limit) and raise to 2 only if the live check shows the limit is shared. The hop count cannot be known from the docs (Vercel overwrites `X-Forwarded-For`, Render appends to it; behaviour for rewrites to an external origin is not documented), so it is decided by a test on the live site (root README, check 5).
+4. A blank `PORT=` or `TRUST_PROXY=` in `.env` (as copied from `.env.example`) now counts as unset, so the defaults apply instead of failing start-up.
+3. No `vercel.json` is committed, because its `destination` needs the real API URL, which does not exist yet.
+
+### Alternatives considered
+- Express also serves the built frontend (one service; changes `app.js` and the build).
+- Subdomains with a cookie `Domain` (needs a paid domain).
+- Cross-site cookies (`SameSite=None`): weaker CSRF protection and blocked by Safari and by Chrome's third-party-cookie rules. Rejected under `CLAUDE.md` section 3 (do not loosen security to make it work).
+
+### Consequences
+- **Unverified until deployed:** the right hop count and that the cookie is set for the Vercel domain through the rewrite. Check both on the live site (root README, checks 4 and 5).
+- Anyone calling the Render URL directly bypasses Vercel and can fake `X-Forwarded-For`, so the limit is a speed bump, not a guarantee.
+- A wrong `TRUST_PROXY` either shares one limit across all users (too low) or lets clients fake their IP (too high).
+- Tests (`app.test.js`): `X-Forwarded-For` is ignored at 0; each visitor is limited separately at 1; a bad value is rejected.
+
+---
+
 ## DEC-036 — Reviews are stored on the server, one per person per product
 - **Date:** 2026-12-10
 - **Status:** Assumed (not confirmed)

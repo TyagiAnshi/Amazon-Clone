@@ -83,6 +83,32 @@ Auth, products, cart, wish list, orders and reviews are under `/api`. The full e
 - Review averages on product pages do not change, and "verified purchase" is not checked.
 - MongoDB runs standalone (no transactions), so a server crash in the middle of placing an order could leave stock reduced without an order. This is documented in DEC-035.
 
+## Deploying
+The frontend and `/api` must share one origin, because the session cookie is `sameSite=lax` and the client calls `/api/...`. The frontend host forwards `/api/*` to the API (DEC-037). Example: MongoDB Atlas + Render + Vercel.
+
+1. **Atlas:** create a cluster and a database user, allow the API host in Network Access, copy the connection string. Seed once from your machine, passing the string inline so it is not saved: `MONGODB_URI="<string>" npm run seed` (in `Backend/`).
+2. **Render** (Web Service, root directory `Backend`, build `npm install`, start `npm start`). Environment variables:
+   `MONGODB_URI`, a new `JWT_SECRET` (32+ characters), `CLIENT_ORIGIN` (your final Vercel URL), `NODE_ENV=production` (secure cookies) and `TRUST_PROXY=1`. Start at 1: it cannot be tricked by a fake `X-Forwarded-For`, at worst everyone shares one limit. Raise to 2 only if check 5 below shows that.
+3. **Vercel** (root directory `Frontend/Amazon-Clone`). Add `Frontend/Amazon-Clone/vercel.json` with your real API URL:
+```json
+{
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://<your-api>.onrender.com/api/:path*" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
+```
+   On Netlify use `public/_redirects`: `/api/*  https://<your-api>.onrender.com/api/:splat  200`, plus `/*  /index.html  200`.
+4. **Check on the live site before sharing:** register and sign in, reload (you stay signed in), add to cart, open `/orders` directly.
+5. **Check the sign-in limit** (it allows 20 attempts per 15 minutes per IP; use a made-up email, never a real account):
+   - From network A, send 21 wrong sign-ins to `https://<your-app>.vercel.app/api/auth/login`. The 21st must return 429.
+   - From network B (for example your phone on mobile data), one sign-in must **not** return 429. If it does, the limit is shared by everyone: raise `TRUST_PROXY` to 2 and repeat.
+   - Back on network A, send one more with the header `X-Forwarded-For: 1.2.3.4`. It must **still** return 429. If it succeeds, the value is too high: lower it.
+   Platform behaviour for forwarded IPs is not fully documented (Vercel says it overwrites `X-Forwarded-For`; Render appends to it), so this test is the proof, not the number.
+   Note that anyone who calls the Render URL directly skips Vercel and can fake the header. The limit is a speed bump, not a guarantee; passwords are protected by argon2 and validation too.
+
+Free tiers have their own limits and terms (for example Render's free service sleeps when idle). Check them yourself.
+
 ## Docs
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): current design and diagrams
 - [docs/DECISIONS.md](docs/DECISIONS.md): every technical choice, with alternatives

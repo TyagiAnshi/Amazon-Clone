@@ -15,6 +15,7 @@ import wishlistRoutes from './routes/wishlist.js'
 export function createApp(config, options = {}) {
   const app = express()
   app.disable('x-powered-by')
+  app.set('trust proxy', config.TRUST_PROXY)
   app.use(helmet())
   app.use(cors({ origin: config.CLIENT_ORIGIN, credentials: true }))
   app.use(express.json({ limit: '10kb' }))

@@ -310,15 +310,15 @@ Other local state (all components): gallery active image (`Gallery`), selected q
 - **Route guards in the frontend** (`RequireAuth`) are only for convenience. Every protected API route checks the cookie itself and denies by default.
 - **Prices and stock** are always taken from the database, never from the browser (DEC-035). Orders are readable only by their owner. Review author names come from the account.
 - **No card data** is ever collected (DEC-023).
-- **Cookie and CORS:** in development the Vite proxy makes the API same-origin. A deployment must do the same or configure CORS with credentials for the exact frontend origin.
+- **Cookie and CORS:** in development the Vite proxy makes the API same-origin. In production the frontend host must forward `/api/*` to the API for the same effect (DEC-037). `TRUST_PROXY` tells Express how many proxies to trust so the sign-in rate limit sees each visitor's own IP.
 - **Redirects:** the after-sign-in path must start with `/` and not `//`.
-- **Secrets:** none in the code. No environment variables are used.
+- **Secrets:** none in the code. The backend reads them from environment variables (`.env`, never committed).
 - **Cross-site scripting:** all user-controlled text (search term, URL id) is rendered through React text nodes. There is no `dangerouslySetInnerHTML`. Tested with `<img src=x onerror=...>` as a search term and `<script>` as a product id.
 - **Input limits:** search term is cut to 100 characters. Product id must match a catalogue id exactly as a string. Form fields have `maxLength`.
 - **Credentials in URLs:** the sign-in form uses `method="post"` so a password can never end up in the address bar if scripting fails.
 - **Images:** loaded with `referrerPolicy="no-referrer"` and lazy loading.
 - **Dependencies:** `npm audit --omit=dev` reported 0 vulnerabilities on 2026-12-10.
-- **Not set up (Assumed gaps):** no Content-Security-Policy header, no HTTPS or hosting config, no rate limiting. These need a server or host and are not relevant until deployment.
+- **Not set up (Assumed gaps):** no Content-Security-Policy header, no HTTPS or hosting config in the repo (the host provides HTTPS). Rate limiting exists only on register and sign-in.
 
 ## 7. External integrations
 | Service | Purpose | Failure handling |
