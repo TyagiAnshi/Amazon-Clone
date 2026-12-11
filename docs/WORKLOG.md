@@ -4,6 +4,35 @@ Newest first. One entry per task.
 
 ---
 
+## [2026-12-12] TASK-027 — Filter sidebar with divider lines
+
+### Summary
+The sidebar on Grocery, Search and Coupons now has a thin line between groups, a vertical line beside the results, and more even spacing. CSS only (`App.css`, the `.filters` and `.cat-tree` rules). Tests (98) and lint pass.
+
+### What was done
+- Each group (category list, reviews, price, discount, department, the grayed-out groups) is a block with a bottom border; the first has no top padding and the last has no line.
+- `.filters` has a right border and stretches to the height of the results; both go away on phones, where the panel opens from "Show filters".
+- 10px between options, 16px radio and checkbox boxes in the shop's teal, the category list wraps long names without crowding.
+- Checked in a browser at 1280px (Grocery, Search) and 390px (Grocery).
+
+### How it was done
+```mermaid
+flowchart TD
+  F[.filters sidebar] --> G1[Category list]
+  F --> G2[Customer Reviews]
+  F --> G3[Price]
+  F --> G4[Other groups]
+  G1 -. line .- G2
+  G2 -. line .- G3
+  G3 -. line .- G4
+  F -->|right border| R[Results]
+```
+
+### Risks
+- The grayed-out groups on the Coupons page are still not connected to product data (DEC-040 style placeholder).
+
+---
+
 ## [2026-12-12] TASK-026 — Phone header and account menu
 
 ### Summary
