@@ -89,7 +89,7 @@ The frontend and `/api` must share one origin, because the session cookie is `sa
 1. **Atlas:** create a cluster and a database user, allow the API host in Network Access, copy the connection string. Seed once from your machine, passing the string inline so it is not saved: `MONGODB_URI="<string>" npm run seed` (in `Backend/`).
 2. **Render** (Web Service, root directory `Backend`, build `npm install`, start `npm start`). Environment variables:
    `MONGODB_URI`, a new `JWT_SECRET` (32+ characters), `CLIENT_ORIGIN` (your final Vercel URL), `NODE_ENV=production` (secure cookies) and `TRUST_PROXY=1`. Start at 1: it cannot be tricked by a fake `X-Forwarded-For`, at worst everyone shares one limit. Raise to 2 only if check 5 below shows that.
-3. **Vercel** (root directory `Frontend/Amazon-Clone`). Add `Frontend/Amazon-Clone/vercel.json` with your real API URL:
+3. **Vercel** (root directory `Frontend/Amazon-Clone`). `Frontend/Amazon-Clone/vercel.json` already points at the deployed API; change the URL there if yours differs:
 ```json
 {
   "rewrites": [
