@@ -9,6 +9,7 @@ const productSchema = new mongoose.Schema(
     mrp: { type: Number, required: true, min: 0 },
     rating: { type: Number, required: true, min: 0, max: 5 },
     category: { type: String, required: true, index: true },
+    subcategory: { type: String, index: true }, // optional; only groceries use it so far
     description: String,
     warranty: String,
     shipping: String,
