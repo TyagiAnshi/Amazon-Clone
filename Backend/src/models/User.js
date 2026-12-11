@@ -7,6 +7,9 @@ const userSchema = new mongoose.Schema(
     passwordHash: { type: String, required: true, select: false }, // never returned unless asked for by name
     cart: { type: [new mongoose.Schema({ productId: Number, qty: Number }, { _id: false })], default: [] },
     wishlist: { type: [Number], default: [] },
+    // Saved delivery addresses (at most MAX_ADDRESSES). A missing or stale `defaultAddress` means the first one.
+    addresses: { type: [new mongoose.Schema({ fullName: String, phone: String, pincode: String, line1: String, city: String, state: String })], default: [] },
+    defaultAddress: mongoose.Schema.Types.ObjectId,
   },
   // optimisticConcurrency makes two simultaneous cart edits fail loudly instead of silently losing one
   { timestamps: true, optimisticConcurrency: true },

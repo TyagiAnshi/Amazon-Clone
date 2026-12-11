@@ -6,20 +6,9 @@ import { HttpError } from '../middleware/errors.js'
 import Order from '../models/Order.js'
 import Product from '../models/Product.js'
 import User from '../models/User.js'
-import { PAYMENTS, couponFor, maxQty, paidPrice } from '../rules.js'
+import { PAYMENTS, addressBody, couponFor, maxQty, paidPrice } from '../rules.js'
 
-const text = (min, max, message) => z.string().trim().min(min, message).max(max)
-const orderBody = z.strictObject({
-  payment: z.enum(PAYMENTS),
-  address: z.strictObject({
-    fullName: text(2, 80, 'Enter your full name.'),
-    phone: z.string().trim().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit mobile number.'),
-    pincode: z.string().trim().regex(/^[1-9]\d{5}$/, 'Enter a valid 6-digit pincode.'),
-    line1: text(5, 150, 'Enter your address (at least 5 characters).'),
-    city: text(2, 60, 'Enter your town or city.'),
-    state: text(2, 60, 'Enter your state.'),
-  }),
-})
+const orderBody = z.strictObject({ payment: z.enum(PAYMENTS), address: addressBody })
 
 // Not a secret: access is checked by owner, not by knowing the id
 const newOrderId = () => `OD${randomBytes(6).toString('hex').toUpperCase()}`

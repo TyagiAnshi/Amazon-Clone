@@ -4,6 +4,36 @@ Newest first. One entry per task.
 
 ---
 
+## [2026-12-12] TASK-017 — Account menu, saved addresses and location window
+
+### Summary
+"Hello, name Account & Lists" now opens a menu; "Deliver to" shows the default saved address and opens a "Choose your location" window; `/account` is redesigned; `/addresses` manages saved addresses (new backend endpoints). Frontend 64 tests and backend 49 of 51 pass (the 2 failures are old product-count tests that only fail on the `frontend` branch); lint and build clean; checked in a real browser against the three screenshots.
+
+### What was done
+- Backend: `models/User.js`, `routes/addresses.js`, `rules.js` (`addressBody`), `routes/orders.js` (uses it), `app.js`, 8 new tests in `features.test.js`.
+- Frontend: `AccountMenu`, `LocationModal`, `Navbar`, `Addresses`, `Account`, `Checkout` (pre-fill), `data/addressFields.js`, store (`addresses`, `pincode`, actions), selectors, `router.jsx`, `App.css`, `test/fakeApi.js`, 7 new page tests.
+- Fixed a lint error in `vite.config.js` from TASK-016 (`process` was not defined).
+- DEC-046; README, Backend README and ARCHITECTURE updated.
+
+### How it was done
+```mermaid
+flowchart LR
+  N[Navbar] --> A[AccountMenu: hover or focus]
+  N --> D[Deliver to button] --> L[LocationModal]
+  L -->|choose| P[PUT /api/addresses/:id/default]
+  L -->|pincode| S[store.pincode, this visit only]
+  AD[/addresses page/] -->|add, remove| API[(User.addresses)]
+  P --> API
+  API --> St[store.addresses] --> N
+  St --> C[Checkout pre-fill]
+```
+
+### Risks
+- A typed pincode is not saved.
+- Two items from the screenshots are not built: the "Create a new list" tile and the Prime/other menu entries (there is nothing behind them).
+
+---
+
 ## [2026-12-12] TASK-016 — Env files for backend and frontend
 
 ### Summary

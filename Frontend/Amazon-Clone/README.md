@@ -22,6 +22,8 @@ npm run dev       # http://localhost:5173 (Vite picks the next free port if busy
 | `npm run build` | Production build into `dist/` |
 | `npm run preview` | Serves the production build locally |
 
+Optional: copy `.env.example` to `.env` and set `VITE_API_PROXY` to send `/api` somewhere other than `http://localhost:4000` (for example the deployed API, for testing). It only affects the dev server; the browser bundle never reads it.
+
 The browser only ever talks to the dev server, which forwards `/api` to the backend. That keeps the session cookie same-origin. If Vite starts on a port other than the one in the backend's `CLIENT_ORIGIN`, update that value.
 
 ## Pages
@@ -29,9 +31,15 @@ The browser only ever talks to the dev server, which forwards `/api` to the back
 |---|---|---|
 | `/` | Home | no |
 | `/product/:id` | Product details, buy box, reviews | viewing no; add to cart, wish list and writing a review yes |
-| `/search`, `/c/:slug` | Search results, category collections | no |
+| `/search`, `/c/:slug` | Search results, category collections (`/c/grocery`, `/c/coupons` and similar redirect to their own page) | no |
+| `/grocery` | Grocery & Gourmet Foods: category tree, tiles, banner, filters (category, reviews, price, discount, coupons) | no |
+| `/coupons` | Products with a coupon and a filter sidebar; coupons are charged at checkout until they end, once per product per shopper | no |
+| `/amazon-pay` | Amazon Pay hub (display only) | no |
+| `/customer-service` | Your orders, help topics and search | signed-out view is limited |
 | `/cart`, `/wishlist` | Cart and wish list | page opens (empty when signed out); *adding* items sends you to `/login` and back |
-| `/login`, `/register`, `/account` | Account pages | no |
+| `/login`, `/register` | Sign in and create account | no |
+| `/account` | Hello page: orders, shopping list, default address | redirects to sign-in |
+| `/addresses` | Saved delivery addresses | yes |
 | `/checkout` | Checkout | yes |
 | `/orders`, `/orders/:id` | Order history and detail | yes |
 

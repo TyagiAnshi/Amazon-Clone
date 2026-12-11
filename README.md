@@ -48,17 +48,24 @@ npm install
 npm run seed                # loads all 65 products
 npm run dev                 # API on http://localhost:4000
 ```
-`.env` values:
-- `MONGODB_URI`: for example `mongodb://127.0.0.1:27017/amazon-clone`
-- `JWT_SECRET`: a random string of 32+ characters
-- `CLIENT_ORIGIN`: the exact URL the frontend runs on, for example `http://localhost:5173`
+`Backend/.env` values (`npm run dev` and `npm run seed` load it; a value set in the shell wins over the file, and `npm start` uses real environment variables only):
+
+| Variable | Required | Example and notes |
+|---|---|---|
+| `MONGODB_URI` | yes | `mongodb://127.0.0.1:27017/amazon-clone` locally, the Atlas string in production |
+| `JWT_SECRET` | yes | A random string of 32+ characters: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
+| `CLIENT_ORIGIN` | yes | The exact URL the frontend runs on, for example `http://localhost:5173` |
+| `PORT` | no | Default 4000 (the frontend's dev proxy expects 4000) |
+| `TRUST_PROXY` | no | Default 0. Number of reverse proxies in front of the API (see "Deploying") |
+
+To seed Atlas instead of the local database, put the string in the command: `MONGODB_URI='<Atlas string>' npm run seed`. Seeding needs only `MONGODB_URI`. Re-run it after the catalogue changes (products, coupons, categories).
 
 **2. Frontend** (in `Frontend/Amazon-Clone/`)
 ```bash
 npm install
 npm run dev                 # http://localhost:5173
 ```
-Open the URL Vite prints. Vite sends `/api` calls to port 4000. If Vite picks another port because 5173 is busy, set `CLIENT_ORIGIN` to that port.
+Open the URL Vite prints. Vite sends `/api` calls to port 4000, or to `VITE_API_PROXY` if you set it in `Frontend/Amazon-Clone/.env` (copy `.env.example`; optional, nothing else in the frontend uses env variables). If Vite picks another port because 5173 is busy, set `CLIENT_ORIGIN` to that port.
 
 ## Tests and lint
 ```bash
@@ -80,6 +87,8 @@ Auth, products, cart, wish list, orders and reviews are under `/api`. The full e
 ## Known limits
 - Signed-out users must sign in to use the cart, wish list and reviews (no guest cart).
 - The catalogue is not loaded from the API.
+- Sample coupons end on 31 Jan 2027 (`COUPON_ENDS` in `src/data/products.js`) and work once per product per shopper. Two orders placed at the very same moment could both get a coupon (DEC-044).
+- Amazon Pay and the grayed-out filter groups are display only.
 - Review averages on product pages do not change, and "verified purchase" is not checked.
 - MongoDB runs standalone (no transactions), so a server crash in the middle of placing an order could leave stock reduced without an order. This is documented in DEC-035.
 
@@ -106,6 +115,8 @@ The frontend and `/api` must share one origin, because the session cookie is `sa
    - Back on network A, send one more with the header `X-Forwarded-For: 1.2.3.4`. It must **still** return 429. If it succeeds, the value is too high: lower it.
    Platform behaviour for forwarded IPs is not fully documented (Vercel says it overwrites `X-Forwarded-For`; Render appends to it), so this test is the proof, not the number.
    Note that anyone who calls the Render URL directly skips Vercel and can fake the header. The limit is a speed bump, not a guarantee; passwords are protected by argon2 and validation too.
+
+After any catalogue change (products, coupons, Grocery categories), merge to `main`, then re-run the seed against Atlas (step 1); otherwise the server and the site disagree on prices.
 
 Free tiers have their own limits and terms (for example Render's free service sleeps when idle). Check them yourself.
 

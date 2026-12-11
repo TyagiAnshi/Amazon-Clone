@@ -1,31 +1,19 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import Field from '../components/Field'
 import Notice from '../components/Notice'
+import { addressFields as fields, addressRules } from '../data/addressFields'
 import { PAYMENT_LABELS } from '../data/payments'
 import usePageTitle from '../hooks/usePageTitle'
 import { formErrors } from '../api/client'
-import { cartLines, subtotal } from '../store/selectors'
+import { cartLines, defaultAddress, subtotal } from '../store/selectors'
 import { useStore } from '../store/useStore'
 import { formatPrice } from '../utils/formatPrice'
 import { formValues, validate, without } from '../utils/validate'
 
-const fields = [
-  { name: 'fullName', label: 'Full name', autoComplete: 'name', maxLength: 80 },
-  { name: 'phone', label: 'Mobile number', type: 'tel', autoComplete: 'tel-national', maxLength: 10, inputMode: 'numeric' },
-  { name: 'pincode', label: 'Pincode', autoComplete: 'postal-code', maxLength: 6, inputMode: 'numeric' },
-  { name: 'line1', label: 'Flat, house no., street', autoComplete: 'address-line1', maxLength: 150 },
-  { name: 'city', label: 'Town / City', autoComplete: 'address-level2', maxLength: 60 },
-  { name: 'state', label: 'State', autoComplete: 'address-level1', maxLength: 60 },
-]
 const PAYMENTS = Object.keys(PAYMENT_LABELS)
 const rules = {
-  fullName: [(v) => v.length >= 2, 'Enter your full name.'],
-  phone: [(v) => /^[6-9]\d{9}$/.test(v), 'Enter a valid 10-digit mobile number.'],
-  pincode: [(v) => /^[1-9]\d{5}$/.test(v), 'Enter a valid 6-digit pincode.'],
-  line1: [(v) => v.length >= 5, 'Enter your address (at least 5 characters).'],
-  city: [(v) => v.length >= 2, 'Enter your town or city.'],
-  state: [(v) => v.length >= 2, 'Enter your state.'],
+  ...addressRules,
   payment: [(v) => PAYMENTS.includes(v), 'Choose a payment method.'],
 }
 
@@ -36,6 +24,7 @@ export default function Checkout() {
   const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState(false)
   const lines = cartLines(state)
+  const saved = defaultAddress(state) // pre-fills the form; the shopper can still change every field
 
   // while an order is being placed the cart empties; the order page is about to open, so show nothing else
   if (busy && !lines.length) return null
@@ -64,7 +53,8 @@ export default function Checkout() {
       <form className="form wide" noValidate onSubmit={onSubmit} onChange={(e) => setErrors((prev) => without(prev, e.target.name))}>
         <h1>Checkout</h1>
         <h2>Delivery address</h2>
-        {fields.map(({ name, label, ...input }) => <Field key={name} name={name} label={label} error={errors[name]} required {...input} />)}
+        <p className="muted">{saved ? 'Filled in from your default address. ' : ''}<Link className="link" to="/addresses">Manage saved addresses</Link></p>
+        {fields.map(({ name, label, ...input }) => <Field key={name} name={name} label={label} error={errors[name]} defaultValue={saved?.[name] ?? ''} required {...input} />)}
         <fieldset>
           <legend>Payment method</legend>
           {Object.entries(PAYMENT_LABELS).map(([key, label]) => (
