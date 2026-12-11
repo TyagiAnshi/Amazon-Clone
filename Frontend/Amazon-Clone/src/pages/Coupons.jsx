@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import DisabledFilters from '../components/DisabledFilters'
 import ProductCard from '../components/ProductCard'
+import RadioGroup from '../components/RadioGroup'
 import { couponPercent, couponPrice, couponProducts } from '../data/coupons'
 import { displayFilters } from '../data/couponFilters'
 import usePageTitle from '../hooks/usePageTitle'
@@ -14,7 +16,7 @@ const HIGH = Math.max(...prices)
 const TOP_DISCOUNT = Math.max(...couponProducts.map(discountPercent))
 const categories = [...new Set(couponProducts.map((p) => p.category))].sort()
 const START = { ...NO_FILTER, minPrice: LOW, maxPrice: HIGH }
-const pills = [['/c/grocery', 'Grocery'], ['/c/mobiles', 'Mobiles'], ['/c/electronics', 'Electronics'], ['/c/bestsellers', 'Bestsellers']]
+const pills = [['/grocery', 'Grocery'], ['/c/mobiles', 'Mobiles'], ['/c/electronics', 'Electronics'], ['/c/bestsellers', 'Bestsellers']]
 
 export default function Coupons() {
   usePageTitle('Coupons')
@@ -36,7 +38,7 @@ export default function Coupons() {
         {pills.map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}
         <Link to="/coupons" aria-current="page">Coupons</Link>
       </nav>
-      <div className="coupons-layout">
+      <div className="filter-layout">
         <aside className="filters" aria-label="Filters">
           {active.length > 0 && (
             <section>
@@ -45,18 +47,8 @@ export default function Coupons() {
               <button className="link plain" onClick={() => setF(START)}>Clear Filters</button>
             </section>
           )}
-          <fieldset>
-            <legend>Department</legend>
-            {['', ...categories].map((c) => (
-              <label key={c} className="radio"><input type="radio" name="category" checked={f.category === c} onChange={() => set({ category: c })} /> {c || 'All'}</label>
-            ))}
-          </fieldset>
-          <fieldset>
-            <legend>Customer Reviews</legend>
-            {[[0, 'All'], [4, '4 stars & up']].map(([n, label]) => (
-              <label key={n} className="radio"><input type="radio" name="rating" checked={f.minRating === n} onChange={() => set({ minRating: n })} /> {label}</label>
-            ))}
-          </fieldset>
+          <RadioGroup legend="Department" name="category" options={['', ...categories].map((c) => [c, c || 'All'])} value={f.category} onChange={(category) => set({ category })} />
+          <RadioGroup legend="Customer Reviews" name="rating" options={[[0, 'All'], [4, '4 stars & up']]} value={f.minRating} onChange={(minRating) => set({ minRating })} />
           <fieldset>
             <legend>Price</legend>
             <b>{formatPrice(f.minPrice)} – {formatPrice(f.maxPrice)}</b>
@@ -68,13 +60,7 @@ export default function Coupons() {
             <b>{f.minDiscount}% off or more</b>
             <label>Minimum discount<input type="range" min={0} max={TOP_DISCOUNT} value={f.minDiscount} onChange={(e) => set({ minDiscount: Number(e.target.value) })} /></label>
           </fieldset>
-          <p className="muted">The groups below are not connected to products in the demo.</p>
-          {displayFilters.map((g) => (
-            <details key={g.title}>
-              <summary>{g.title}</summary>
-              {g.options.map((o) => <label key={o} className="radio"><input type="checkbox" disabled /> {o}</label>)}
-            </details>
-          ))}
+          <DisabledFilters groups={displayFilters} />
         </aside>
         <section aria-label="Results">
           <p className="muted" role="status">{shown.length} {shown.length === 1 ? 'result' : 'results'}</p>

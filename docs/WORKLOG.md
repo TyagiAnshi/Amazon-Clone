@@ -4,6 +4,70 @@ Newest first. One entry per task.
 
 ---
 
+## [2026-12-12] TASK-014 — Coupons applied at checkout
+
+### Summary
+Coupon prices are now charged by the server and shown in the cart, checkout and orders. Frontend 53 tests pass; backend order tests pass (2 old hard-coded product-count tests fail on this branch only, see Risks); lint and build clean.
+
+### What was done
+- Backend: `rules.js` (`couponPercent`, `paidPrice`), `routes/orders.js`, `models/Order.js`, and tests in `features.test.js`.
+- Frontend: `data/coupons.js`, `store/selectors.js`, `CartLine.jsx`, `Checkout.jsx`, `Product.jsx`, `OrderDetail.jsx`, `test/fakeApi.js`, `app.test.jsx`.
+- DEC-043; README and ARCHITECTURE notes updated.
+
+### How it was done
+```mermaid
+sequenceDiagram
+  participant U as Shopper
+  participant F as Frontend
+  participant S as POST /api/orders
+  participant DB as MongoDB
+  U->>F: Cart shows couponPrice (same rule)
+  U->>S: payment + address only
+  S->>DB: take cart, load products
+  S->>S: price = paidPrice(product)
+  S->>DB: Order items: price paid + couponPercent
+  S-->>F: order (price paid)
+```
+
+### Risks
+- Two copies of the rule; tests pin both.
+- The two failing backend product-count tests on the `frontend` branch exist because the `backend` branch holds their fix; merge it first.
+- Commit the `Backend/` changes on `backend` and the rest on `frontend`.
+
+---
+
+## [2026-12-12] TASK-013 — Grocery page redesign
+
+### Summary
+Grocery is now its own page `/grocery` with a category tree, round tiles, a banner and working filters. Frontend 52 tests pass; lint and build clean. Backend test fix and Atlas re-seed still to do (see Risks).
+
+### What was done
+- `pages/Grocery.jsx`, `data/grocery.js`, `components/RadioGroup.jsx`, `components/DisabledFilters.jsx`; `Coupons.jsx` now reuses the last two.
+- `utils/productFilter.js`: `subcategory` and `coupon` filters.
+- `data/products.js`: 27 grocery `subcategory` values re-mapped to 18 category slugs.
+- `Collection.jsx` redirects sections that have `to`; `SubTabs.jsx` and the tab data were removed; `router.jsx`, `navigation.js`, `App.css`.
+- Tests: Grocery page (tree, filter, unknown category), `/c/grocery` and `/c/coupons` redirects.
+- DEC-042; ARCHITECTURE and README updated.
+
+### How it was done
+```mermaid
+flowchart LR
+  N[Nav: Grocery] --> G[/grocery]
+  O[/c/grocery] -->|redirect| G
+  D[(products.js: 27 groceries)] --> F[filterProducts]
+  S[Sidebar: category, reviews, price, discount, coupons] -->|state and ?type=| F
+  F -->|filters on| R[Results grid]
+  F -->|no filter| H[Rows per category]
+  X[Disabled groups] -.->|not connected| S
+```
+
+### Risks
+- Production needs `npm run seed` against Atlas (subcategory values changed).
+- The backend test on the `backend` branch still expects the old subcategory split.
+- Disabled filter groups are for looks only.
+
+---
+
 ## [2026-12-12] TASK-012 — Coupons page with filter sidebar
 
 ### Summary

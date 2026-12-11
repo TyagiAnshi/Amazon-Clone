@@ -7,7 +7,7 @@ import ProductCard from '../components/ProductCard'
 import Reviews from '../components/Reviews'
 import Row from '../components/Row'
 import Stars from '../components/Stars'
-import { couponPercent } from '../data/coupons'
+import { couponPercent, couponPrice } from '../data/coupons'
 import { products } from '../data/products'
 import { ratingCount } from '../data/reviews'
 import usePageTitle from '../hooks/usePageTitle'
@@ -53,7 +53,7 @@ export default function Product() {
           <p className="deal"><span className="off">-{off}%</span> <span className="price">{formatPrice(price)}</span></p>
           <p className="muted">M.R.P.: <s>{formatPrice(mrp)}</s></p>
           <p>Inclusive of all taxes</p>
-          {couponPercent(product) > 0 && <p className="muted">Coupon: {couponPercent(product)}% off shown on the Coupons page. Coupons are not applied at checkout in this demo.</p>}
+          {couponPercent(product) > 0 && <p className="muted">Coupon: {couponPercent(product)}% off is applied at checkout. You pay {formatPrice(couponPrice(product))}.</p>}
           <hr />
           <h3>Offers</h3>
           <div className="offers">

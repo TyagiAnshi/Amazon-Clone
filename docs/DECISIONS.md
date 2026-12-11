@@ -13,6 +13,56 @@ Newest first. Never delete a record. Mark old ones `Superseded by DEC-###` inste
 
 ---
 
+## DEC-043 — Coupons applied automatically at checkout, rule in code
+- **Date:** 2026-12-12
+- **Status:** Accepted (owner approved the plan: automatic, rule in code)
+- **Related task:** TASK-014
+- **Supersedes:** the "display only" part of DEC-041. Related: DEC-035 (server prices orders).
+
+### Decision
+- **The server applies the coupon.** `couponPercent` and `paidPrice` in `Backend/src/rules.js` (same `id % 4` rule, 0, 5, 10 or 15 percent, rounded to whole rupees). `POST /api/orders` in `routes/orders.js` charges `paidPrice` and ignores any client price.
+- **The order records it.** `Order.items[].price` is now the price paid, and a new `items[].couponPercent` says which coupon was used. Older orders have no such field and are shown as 0.
+- **The frontend shows the same number.** `couponPrice` in `src/data/coupons.js` feeds the cart subtotal (`store/selectors.js`), `CartLine`, `Checkout`, the product-page note and the order detail line.
+- **Automatic.** No clipping or codes: any item with a coupon is always discounted.
+
+### Alternatives considered
+- Clip-then-apply coupons stored per user (a new collection and endpoints).
+- A `Coupon` collection with expiry (a model, seed step and admin data).
+
+### Consequences
+- The two copies of the rule (backend and frontend) must stay equal. Tests on both sides pin the prices. A shared source would need a new decision.
+- No expiry, usage limit or stacking: every shopper always gets the coupon.
+- No re-seed needed. Existing orders keep their old prices.
+
+---
+
+## DEC-042 — Grocery page redesign: own route, 18-category tree, mixed working and display-only filters
+- **Date:** 2026-12-12
+- **Status:** Accepted (owner chose each option when asked)
+- **Related task:** TASK-013
+- **Supersedes:** part of DEC-038 (the six subcategory tabs and `SubTabs`). The `subcategory` field and API filter stay.
+- **Related:** DEC-041 (shared filter layout), DEC-035
+
+### Decision
+- **Page** `/grocery` (`src/pages/Grocery.jsx`), laid out like the owner's Amazon screenshot: deals menu, left sidebar with the category tree, round category tiles, a banner, then a "Shop by category" section of product rows. `/c/grocery` now redirects to it (`Collection` redirects any section that has `to`).
+- **Categories:** the 18 names from the owner's pasted tree, plus one extra, "Household & pets", for the non-food items. All 27 products were re-mapped to these slugs in `src/data/products.js` (`subcategory`). Slugs live in `src/data/grocery.js`; `?type=` selects one, an unknown value falls back to all.
+- **Working filters:** Category, Customer Reviews, Price buckets, Discount thresholds, Coupons. They use `filterProducts` (now with `subcategory` and `coupon`).
+- **Display only (disabled, with a note):** the other pasted groups (Brands, Diet Type, Seller, Cuisine and so on), via `DisabledFilters`. Our products have no such data.
+- **Own artwork:** banner and tiles use our product photos and emoji, not Amazon images. Tile row has only Deals and Coupons, because only those pages exist.
+- **Shared parts:** `RadioGroup` and `DisabledFilters` are also used by the Coupons page.
+- **Deleted:** `SubTabs.jsx`, `groceryTabs` and the grocery `list`/`tabs` in `navigation.js`.
+
+### Alternatives considered
+- Keep the six tabs and add the tree as extra UI.
+- Add about 100 products so every category is filled.
+- Make every pasted filter work (needs brand, diet, seller data per product).
+
+### Consequences
+- Categories with no product show no row; choosing one says "No products yet".
+- **Atlas must be re-seeded** (`npm run seed`) because `subcategory` values changed. The backend subcategory test on the `backend` branch must expect the new slugs (dairy-eggs is Eggs and Milk; Ice Cream is in `frozen`).
+
+---
+
 ## DEC-041 — Coupons page: display-only coupons, filters on the left
 - **Date:** 2026-12-12
 - **Status:** Accepted (owner chose each option when asked)

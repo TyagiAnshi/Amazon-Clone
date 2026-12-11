@@ -1,4 +1,5 @@
 import { vi } from 'vitest'
+import { couponPercent, couponPrice } from '../data/coupons'
 import { getProduct } from '../data/products'
 import { maxQty } from '../utils/pricing'
 
@@ -95,7 +96,7 @@ export function installFakeApi({ user = null, cart = [], wishlist = [], orders =
         date: '2026-12-10T10:00:00.000Z',
         payment: body.payment,
         address: body.address,
-        items: lines.map((l) => ({ id: l.productId, title: getProduct(l.productId).title, qty: l.qty, price: getProduct(l.productId).price })),
+        items: lines.map((l) => ({ id: l.productId, title: getProduct(l.productId).title, qty: l.qty, price: couponPrice(getProduct(l.productId)), couponPercent: couponPercent(getProduct(l.productId)) })),
       }
       world.orders[email] = [order, ...world.orders[email]]
       world.carts[email] = []

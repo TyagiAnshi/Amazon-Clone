@@ -58,7 +58,7 @@ describe('cart', () => {
 
     click('Go to Cart', 'link')
     await screen.findByRole('heading', { name: 'Shopping Cart' })
-    expect(screen.getAllByText('₹59,900').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('₹56,905').length).toBeGreaterThan(0)
   })
 
   it('changes quantity, updates the subtotal and removes the last item', async () => {
@@ -67,7 +67,7 @@ describe('cart', () => {
 
     click('Increase quantity of Apple AirPods Max')
     await headerCart(2)
-    expect(screen.getAllByText('₹1,19,800').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('₹1,13,810').length).toBeGreaterThan(0)
 
     click('Decrease quantity of Apple AirPods Max')
     await headerCart(1)
@@ -235,7 +235,7 @@ describe('accounts and checkout', () => {
     await screen.findByRole('heading', { name: /^Order # OD/ })
     expect(screen.getByRole('status').textContent).toContain('Order placed')
     expect(screen.getByText('Cash on Delivery')).toBeTruthy()
-    expect(screen.getByText('₹1,198')).toBeTruthy() // 2 x 599
+    expect(screen.getByText('₹1,018')).toBeTruthy() // 2 x 509 (599 less the 15% coupon)
     await headerCart(0)
 
     router.navigate('/orders')
@@ -285,9 +285,9 @@ describe('wish list and navigation', () => {
     expect(screen.getAllByRole('article').length).toBe(products.length)
     cleanup()
 
-    renderAt('/c/coupons')
+    const router = renderAt('/c/coupons')
     expect(await screen.findByRole('heading', { name: 'Coupons' })).toBeTruthy()
-    expect(screen.getByText(/isn’t available in the demo/)).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/coupons')
     cleanup()
 
     renderAt('/c/<script>')
@@ -317,23 +317,30 @@ describe('wish list and navigation', () => {
     expect(screen.getAllByRole('link', { name: 'iPhone 13 Pro' }).length).toBeGreaterThan(0)
   })
 
-  it('shows groceries with category tabs kept in the URL, and ignores an unknown tab', async () => {
+  it('shows the Grocery page with the category tree and working filters, and ignores an unknown category', async () => {
     const groceries = products.filter((p) => p.category === 'Groceries')
-    const router = renderAt('/c/grocery')
-    await screen.findByRole('heading', { name: 'Grocery' })
-    expect(screen.getAllByRole('article')).toHaveLength(groceries.length)
-    expect(screen.getByRole('link', { name: 'All' }).getAttribute('aria-current')).toBe('page')
+    const dairy = groceries.filter((p) => p.subcategory === 'dairy-eggs')
+    const router = renderAt('/grocery')
+    await screen.findByRole('heading', { name: 'Grocery & Gourmet Foods', level: 1 })
+    expect(screen.getByRole('heading', { name: 'Shop by category' })).toBeTruthy()
 
-    click('Dairy & eggs', 'link')
+    click('Dairy, Eggs & Plant-Based Alternatives', 'link')
     await waitFor(() => expect(router.state.location.search).toBe('?type=dairy-eggs'))
-    expect(screen.getAllByRole('article')).toHaveLength(groceries.filter((p) => p.subcategory === 'dairy-eggs').length)
-    expect(screen.getByRole('link', { name: 'Dairy & eggs' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getAllByRole('article')).toHaveLength(dairy.length)
     expect(screen.getAllByRole('link', { name: 'Milk' }).length).toBeGreaterThan(0)
+
+    click('Under ₹100', 'radio')
+    const cheap = dairy.filter((p) => p.price <= 99)
+    await waitFor(() => expect(screen.queryAllByRole('article')).toHaveLength(cheap.length))
     cleanup()
 
-    renderAt('/c/grocery?type=<script>')
-    await screen.findByRole('heading', { name: 'Grocery' })
-    expect(screen.getAllByRole('article')).toHaveLength(groceries.length)
+    renderAt('/grocery?type=<script>')
+    await screen.findByRole('heading', { name: 'Shop by category' })
+  })
+
+  it('sends the old /c/grocery link to the Grocery page', async () => {
+    const router = renderAt('/c/grocery')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/grocery'))
   })
 
   it('asks a signed-out visitor to sign in before adding a grocery item to the cart', async () => {
@@ -496,8 +503,18 @@ describe('Coupons page', () => {
     expect(screen.getByText(/not connected to products in the demo/)).toBeTruthy()
   })
 
-  it('says on the product page that coupons are not applied at checkout', async () => {
+  it('says on the product page that the coupon is applied at checkout', async () => {
     renderAt('/product/1')
-    expect(await screen.findByText(/Coupons are not applied at checkout in this demo/)).toBeTruthy()
+    expect(await screen.findByText(/5% off is applied at checkout. You pay ₹56,905/)).toBeTruthy()
+  })
+
+  it('charges the coupon price in the cart and at checkout', async () => {
+    renderAt('/cart', { signedIn: true, cart: [{ productId: 1, qty: 2 }] })
+    expect(await screen.findByText('5% coupon applied')).toBeTruthy()
+    expect(screen.getAllByText(/Subtotal \(2 items\)/)[0].textContent).toContain('1,13,810')
+    cleanup()
+
+    renderAt('/checkout', { signedIn: true, cart: [{ productId: 1, qty: 2 }] })
+    expect((await screen.findByText(/^Total:/)).textContent).toContain('1,13,810')
   })
 })

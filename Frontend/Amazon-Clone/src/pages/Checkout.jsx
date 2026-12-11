@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Field from '../components/Field'
 import Notice from '../components/Notice'
+import { couponPrice } from '../data/coupons'
 import { PAYMENT_LABELS } from '../data/payments'
 import usePageTitle from '../hooks/usePageTitle'
 import { formErrors } from '../api/client'
@@ -77,7 +78,7 @@ export default function Checkout() {
       </form>
       <aside className="buybox">
         <h2>Order summary</h2>
-        {lines.map(({ product, qty }) => <p key={product.id}>{product.title} × {qty}<br /><b>{formatPrice(product.price * qty)}</b></p>)}
+        {lines.map(({ product, qty }) => <p key={product.id}>{product.title} × {qty}<br /><b>{formatPrice(couponPrice(product) * qty)}</b></p>)}
         <p>Delivery: <b>FREE</b></p>
         <p className="price">Total: {formatPrice(subtotal(lines))}</p>
       </aside>

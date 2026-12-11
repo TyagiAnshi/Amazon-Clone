@@ -247,11 +247,11 @@ a.btn { text-decoration: none; }
 .cs-tile small { color: #565959; }
 
 /* Coupons page */
-.coupons { max-width: 1500px; margin: 0 auto; padding: 0 16px 24px; }
-.coupons h1 { margin: 12px 0; }
+.coupons, .grocery { max-width: 1500px; margin: 0 auto; padding: 0 16px 24px; }
+.coupons h1, .grocery h1 { margin: 12px 0; }
 .deal-menu { display: flex; gap: 24px; padding: 10px 0; border-bottom: 1px solid #ddd; font-size: 14px; }
 .deal-menu a[aria-current='page'] { font-weight: 700; }
-.coupons-layout { display: grid; grid-template-columns: 260px 1fr; gap: 20px; align-items: start; }
+.filter-layout { display: grid; grid-template-columns: 260px 1fr; gap: 20px; align-items: start; }
 .filters { display: flex; flex-direction: column; gap: 14px; font-size: 14px; }
 .filters fieldset { display: flex; flex-direction: column; gap: 6px; border: 0; padding: 0; }
 .filters legend { margin-bottom: 6px; font-size: 16px; font-weight: 700; }
@@ -261,4 +261,28 @@ a.btn { text-decoration: none; }
 .filters details label { display: flex; align-items: center; gap: 8px; margin: 4px 0; color: #565959; }
 .chip { display: inline-block; margin: 0 6px 6px 0; padding: 4px 10px; border: 2px solid #007185; border-radius: 6px; background: #fff; font-weight: 700; }
 .coupon { color: #b12704; font-size: 14px; }
-@media (max-width: 800px) { .coupons-layout { grid-template-columns: 1fr; } }
+@media (max-width: 800px) { .filter-layout { grid-template-columns: 1fr; } }
+
+/* Grocery page */
+.cat-tree { display: flex; flex-direction: column; gap: 6px; }
+.cat-tree h2 { font-size: 16px; }
+.cat-tree a[aria-current='page'] { font-weight: 700; color: #c7511f; }
+.cat-tree a:not(:nth-child(2)) { padding-left: 14px; }
+.cat-tree a:hover { text-decoration: underline; }
+.grocery-main { min-width: 0; }
+.grocery-main h1 { margin: 0 0 14px; font-size: 26px; }
+.gtiles { display: flex; flex-wrap: wrap; gap: 16px 20px; margin-bottom: 18px; }
+.gtiles a { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 120px; font-size: 15px; text-align: center; }
+.gtiles a img { width: 104px; height: 104px; padding: 8px; border-radius: 50%; background: #faf3c0; object-fit: contain; }
+.gtiles.offers a span:first-child { display: grid; place-items: center; width: 84px; height: 84px; border: 1px solid #ddd; border-radius: 8px; background: #f7f7f7; font-size: 38px; }
+.gtiles a:hover span:last-child { color: #c7511f; }
+.gbanner { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; padding: 24px 32px; background: linear-gradient(120deg, #0f2b4c, #1f5b4a); color: #fff; overflow: hidden; }
+.gbanner h2 { font-size: 34px; line-height: 1.1; }
+.gbanner p { margin-top: 8px; font-size: 16px; }
+.gbanner div:last-child { display: flex; gap: 10px; }
+.gbanner img { width: 120px; height: 120px; padding: 8px; border-radius: 50%; background: #fff; object-fit: contain; }
+.shop-head { margin: 8px 0 14px; font-size: 28px; text-align: center; }
+.grocery-main section { margin-bottom: 20px; }
+.grocery-main section > h2, .grocery-main section > h3 { margin-bottom: 10px; }
+.grocery-main section h3 .link { margin-left: 10px; font-size: 14px; font-weight: 400; }
+@media (max-width: 800px) { .gbanner > div:last-child { display: none; } }
