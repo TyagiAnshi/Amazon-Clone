@@ -9,6 +9,7 @@ const userSchema = new mongoose.Schema(
     wishlist: { type: [Number], default: [] },
     // Saved delivery addresses (at most MAX_ADDRESSES). A missing or stale `defaultAddress` means the first one.
     addresses: { type: [new mongoose.Schema({ fullName: String, phone: String, pincode: String, line1: String, city: String, state: String })], default: [] },
+    balance: { type: Number, default: 0, min: 0 }, // Amazon Pay wallet, whole rupees; only changed by atomic $inc (wallet.js)
     defaultAddress: mongoose.Schema.Types.ObjectId,
   },
   // optimisticConcurrency makes two simultaneous cart edits fail loudly instead of silently losing one

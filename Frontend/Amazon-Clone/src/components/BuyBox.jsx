@@ -23,13 +23,13 @@ export default function BuyBox({ product }) {
   const chosen = Math.min(qty, Math.max(room, 1))
   const wished = state.wishlist.includes(id)
 
-  const add = guard(async () => {
+  const add = async () => {
     if (await actions.add([{ productId: id, qty: chosen }])) setAdded(true)
-  })
-  const buyNow = guard(async () => {
+  }
+  const buyNow = async () => {
     if (room > 0 && !(await actions.add([{ productId: id, qty: chosen }]))) return // the problem banner says why
     navigate('/cart')
-  })
+  }
   const message = !stock ? 'Currently unavailable' : stock <= 5 ? `Only ${stock} left in stock` : 'In stock'
 
   return (

@@ -10,6 +10,7 @@ import { installFakeApi } from './test/fakeApi'
 const asha = { name: 'Asha Rao', email: 'asha@example.com' }
 const address = { fullName: 'Asha Rao', phone: '9876543210', pincode: '110001', line1: '1 Main Road', city: 'Delhi', state: 'Delhi' }
 const anOrder = (n) => ({ id: `OD${n}`, date: '2026-12-10T10:00:00.000Z', payment: 'cod', address, items: [{ id: 15, qty: 1, price: 599 }] })
+const couponList = couponProducts(products)
 let server
 
 // `signedIn` starts the fake server with Asha signed in; other options seed her data
@@ -28,6 +29,7 @@ const fill = (label, value) => fireEvent.change(screen.getByLabelText(label), { 
 const headerCart = (n) => screen.findByRole('link', { name: `Cart, ${n} ${n === 1 ? 'item' : 'items'}` })
 
 beforeEach(() => {
+  localStorage.clear()
   window.scrollTo = () => {}
 })
 afterEach(() => {
@@ -36,13 +38,61 @@ afterEach(() => {
 })
 
 describe('cart', () => {
-  it('sends a signed-out visitor to Sign in when they try to add, then back to the product', async () => {
+  it('lets a signed-out visitor fill a cart that stays in the browser, then asks them to sign in to check out', async () => {
     const router = renderAt('/product/1')
     await screen.findByRole('heading', { name: 'Apple AirPods Max' })
     click('Add to cart')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
-    expect(router.state.location.state.from).toBe('/product/1')
+    await headerCart(1)
     expect(server.world.calls).not.toContain('POST /cart/items')
+    expect(JSON.parse(localStorage.getItem('guestCart'))).toEqual([{ id: 1, qty: 1 }])
+    cleanup()
+    openAt('/cart') // a reload keeps it
+    await headerCart(1)
+    click('Proceed to Buy', 'link')
+    await waitFor(() => expect(router.state.location.pathname).not.toBe('/checkout'))
+  })
+
+  it('ignores a damaged browser cart and keeps only valid lines', async () => {
+    localStorage.setItem('guestCart', JSON.stringify([{ id: 1, qty: 99 }, { id: 1, qty: 2 }, { id: 'x', qty: 1 }, null]))
+    renderAt('/cart')
+    await headerCart(2)
+    localStorage.setItem('guestCart', '{not json')
+    cleanup()
+    renderAt('/cart')
+    await headerCart(0)
+  })
+
+  it('moves the browser cart into the account when the visitor signs in', async () => {
+    const router = renderAt('/product/1')
+    await screen.findByRole('heading', { name: 'Apple AirPods Max' })
+    click('Add to cart')
+    await headerCart(1)
+    router.navigate('/login')
+    await screen.findByRole('heading', { name: 'Sign in' })
+    server.addUser(asha)
+    fill('Email', asha.email)
+    fill('Password', 'longenough1')
+    click('Sign in')
+    await screen.findByText('Hello, Asha')
+    await headerCart(1)
+    expect(server.world.calls).toContain('POST /cart/items')
+    expect(localStorage.getItem('guestCart')).toBeNull()
+  })
+
+  it('keeps the browser cart and says so when it cannot be moved into the account', async () => {
+    const router = renderAt('/product/1')
+    await screen.findByRole('heading', { name: 'Apple AirPods Max' })
+    click('Add to cart')
+    await headerCart(1)
+    router.navigate('/login')
+    await screen.findByRole('heading', { name: 'Sign in' })
+    server.addUser(asha)
+    server.failNext('POST', /^\/cart\/items$/, 500, 'SERVER_ERROR', 'Something went wrong. Please try again.')
+    fill('Email', asha.email)
+    fill('Password', 'longenough1')
+    click('Sign in')
+    await screen.findByText('Hello, Asha')
+    expect(localStorage.getItem('guestCart')).not.toBeNull()
   })
 
   it('adds from a product page, then shows in the header, sidebar and cart page', async () => {
@@ -211,6 +261,97 @@ describe('accounts and checkout', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('already exists')
   })
 
+  const fillAddress = () => {
+    fill('Full name', 'Asha Rao')
+    fill('Mobile number', '9876543210')
+    fill('Pincode', '201309')
+    fill('Flat, house no., street', '12 Park Road')
+    fill('Town / City', 'Noida')
+    fill('State', 'Uttar Pradesh')
+  }
+
+  it('applies a promo code at checkout, takes it off the total and shows it on the order', async () => {
+    renderAt('/checkout', { signedIn: true, cart: [{ productId: 15, qty: 2 }] }) // 1018 after the product coupon
+    await screen.findByRole('heading', { name: 'Checkout' })
+    fireEvent.change(screen.getByLabelText('Promo code'), { target: { value: ' welcome10 ' } })
+    click('Apply')
+    expect(await screen.findByText('−₹101')).toBeTruthy() // 10% of 1018
+    expect(screen.getByText('Total: ₹917')).toBeTruthy()
+    fillAddress()
+    click('Place your order')
+    await screen.findByRole('heading', { name: /^Order # OD/ })
+    expect(screen.getByText('Promo code WELCOME10:')).toBeTruthy()
+    expect(screen.getByText('₹917')).toBeTruthy()
+  })
+
+  it('explains why a promo code was refused and lets the shopper remove an applied one', async () => {
+    renderAt('/checkout', { signedIn: true, cart: [{ productId: 15, qty: 2 }] })
+    await screen.findByRole('heading', { name: 'Checkout' })
+    fireEvent.change(screen.getByLabelText('Promo code'), { target: { value: 'NOPE' } })
+    click('Apply')
+    expect((await screen.findByRole('alert')).textContent).toBe('This code is not valid.')
+    fireEvent.change(screen.getByLabelText('Promo code'), { target: { value: 'WELCOME10' } })
+    click('Apply')
+    await screen.findByText('−₹101')
+    click('Remove')
+    expect(screen.getByText('Total: ₹1,018')).toBeTruthy()
+  })
+
+  it('shows the promo codes on the Coupons page', async () => {
+    renderAt('/coupons')
+    expect((await screen.findByRole('region', { name: 'Promo codes' })).textContent).toContain('WELCOME10')
+  })
+
+  it('disables the Amazon Pay balance option when it does not cover the total', async () => {
+    renderAt('/checkout', { signedIn: true, cart: [{ productId: 15, qty: 2 }], balance: 500 }) // total 1018
+    await screen.findByRole('heading', { name: 'Checkout' })
+    const radio = screen.getByRole('radio', { name: /Amazon Pay balance/ })
+    expect(radio.disabled).toBe(true)
+    expect(screen.getByText(/not enough for this order/)).toBeTruthy()
+  })
+
+  it('pays from the Amazon Pay balance, then a cancel refunds it', async () => {
+    const router = renderAt('/checkout', { signedIn: true, cart: [{ productId: 15, qty: 2 }], balance: 5000 })
+    await screen.findByRole('heading', { name: 'Checkout' })
+    fireEvent.click(screen.getByRole('radio', { name: /Amazon Pay balance/ }))
+    fillAddress()
+    click('Place your order')
+    const orderId = (await screen.findByRole('heading', { name: /^Order # OD/ })).textContent.replace('Order # ', '')
+    expect(screen.getAllByText('Amazon Pay balance').length).toBeGreaterThan(0)
+    router.navigate('/amazon-pay')
+    expect((await screen.findByLabelText('Amazon Pay balance')).textContent).toContain('₹3,982') // 5000 - 1018
+    expect(screen.getByRole('list', { name: 'Statement' }).textContent).toContain('Order payment')
+
+    router.navigate(`/orders/${orderId}`)
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel order' }))
+    click('Yes, cancel order')
+    await screen.findByText(/Cancelled/)
+    router.navigate('/amazon-pay')
+    await waitFor(() => expect(screen.getByLabelText('Amazon Pay balance').textContent).toContain('₹5,000'))
+    expect(screen.getByRole('list', { name: 'Statement' }).textContent).toContain('Refund')
+  })
+
+  it('adds money to the wallet and shows the server’s message when the amount is refused', async () => {
+    renderAt('/amazon-pay', { signedIn: true })
+    await screen.findByLabelText('Amazon Pay balance')
+    fireEvent.change(screen.getByLabelText('Amount (₹)'), { target: { value: 'abc' } })
+    click('Add money')
+    expect((await screen.findByRole('alert')).textContent).toBe('Enter a whole number of rupees.')
+    fireEvent.change(screen.getByLabelText('Amount (₹)'), { target: { value: '20000' } })
+    click('Add money')
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('You can add at most ₹10,000 at a time.'))
+    fireEvent.change(screen.getByLabelText('Amount (₹)'), { target: { value: '2500' } })
+    click('Add money')
+    await waitFor(() => expect(screen.getByLabelText('Amazon Pay balance').textContent).toContain('₹2,500'))
+    expect(screen.getByRole('list', { name: 'Statement' }).textContent).toContain('Money added')
+  })
+
+  it('asks a signed-out visitor to sign in to use the wallet', async () => {
+    renderAt('/amazon-pay')
+    expect(within(await screen.findByLabelText('Amazon Pay balance')).getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/login')
+    expect(screen.queryByRole('button', { name: 'Add money' })).toBeNull()
+  })
+
   it('places an order: validates the address, empties the cart, and lists the order', async () => {
     const router = renderAt('/checkout', { signedIn: true, cart: [{ productId: 15, qty: 2 }] })
     await screen.findByRole('heading', { name: 'Checkout' })
@@ -343,12 +484,12 @@ describe('wish list and navigation', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/grocery'))
   })
 
-  it('asks a signed-out visitor to sign in before adding a grocery item to the cart', async () => {
+  it('lets a signed-out visitor add a grocery item to the cart', async () => {
     const milk = products.find((p) => p.title === 'Milk')
-    const router = renderAt(`/product/${milk.id}`)
+    renderAt(`/product/${milk.id}`)
     await screen.findByRole('heading', { name: 'Milk' })
     click('Add to cart')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
+    await headerCart(1)
   })
 
   it('shows not-found for unknown products and pages', async () => {
@@ -467,9 +608,9 @@ describe('Coupons page', () => {
 
     renderAt('/coupons')
     expect(await screen.findByRole('heading', { level: 1, name: 'Coupons' })).toBeTruthy()
-    expect(screen.getAllByRole('article')).toHaveLength(couponProducts.length)
-    expect(screen.getAllByText(/with \d+% coupon/)).toHaveLength(couponProducts.length)
-    expect(screen.getByRole('status').textContent).toBe(`${couponProducts.length} results`)
+    expect(screen.getAllByRole('article')).toHaveLength(couponList.length)
+    expect(screen.getAllByText(/with \d+% coupon/)).toHaveLength(couponList.length)
+    expect(screen.getByRole('status').textContent).toBe(`${couponList.length} results`)
   })
 
   it('narrows results with department, reviews and sliders, and clears the filters', async () => {
@@ -478,7 +619,7 @@ describe('Coupons page', () => {
     const count = () => screen.getByRole('status').textContent
 
     fireEvent.click(screen.getByRole('radio', { name: 'Smartphones' }))
-    const smartphones = couponProducts.filter((p) => p.category === 'Smartphones').length
+    const smartphones = couponList.filter((p) => p.category === 'Smartphones').length
     expect(count()).toBe(`${smartphones} ${smartphones === 1 ? 'result' : 'results'}`)
     expect(screen.getByText('Smartphones', { selector: '.chip' })).toBeTruthy()
 
@@ -487,12 +628,12 @@ describe('Coupons page', () => {
     expect(screen.getByText('No coupons match these filters.')).toBeTruthy()
 
     click('Clear Filters')
-    expect(count()).toBe(`${couponProducts.length} results`)
+    expect(count()).toBe(`${couponList.length} results`)
     expect(screen.queryByText('Filtered by')).toBeNull()
 
     fireEvent.change(screen.getByLabelText('Maximum price'), { target: { value: '100' } })
     expect(screen.getAllByRole('article').length).toBeGreaterThan(0)
-    expect(screen.getAllByRole('article').length).toBeLessThan(couponProducts.length)
+    expect(screen.getAllByRole('article').length).toBeLessThan(couponList.length)
   })
 
   it('shows the filter groups that are not connected to data as disabled', async () => {
@@ -787,5 +928,41 @@ describe('filter panel on small screens', () => {
       expect(screen.getByRole('complementary', { name: 'Filters' }).className).toContain('open')
       cleanup()
     }
+  })
+})
+
+describe('catalogue from the API', () => {
+  const calls = () => server.world.calls.filter((c) => c === 'GET /products').length
+
+  it('shows the server\'s products, prices and stock instead of the bundled copy', async () => {
+    renderAt('/product/1', { catalogue: products.map((p) => (p.id === 1 ? { ...p, title: 'Server AirPods', price: 50000, stock: 2 } : p)) })
+    expect(await screen.findByRole('heading', { name: 'Server AirPods' })).toBeTruthy()
+    expect(screen.getAllByText('₹50,000').length).toBeGreaterThan(0)
+  })
+
+  it('keeps the bundled catalogue when the server fails or sends nonsense', async () => {
+    server = installFakeApi({})
+    server.failNext('GET', /^\/products$/, 500, 'SERVER_ERROR', 'Something went wrong.')
+    openAt('/product/1')
+    expect(await screen.findByRole('heading', { name: 'Apple AirPods Max' })).toBeTruthy()
+    cleanup()
+
+    renderAt('/product/1', { catalogue: [{ id: 'x' }] })
+    expect(await screen.findByRole('heading', { name: 'Apple AirPods Max' })).toBeTruthy()
+    expect(calls()).toBe(1)
+  })
+
+  it('loads the catalogue again after an order is cancelled, because stock changed', async () => {
+    renderAt('/orders/OD7', { signedIn: true, orders: [{ id: 'OD7', date: '2026-12-01T10:00:00.000Z', payment: 'cod', status: 'placed', address, items: [{ id: 1, qty: 1, price: 56905, couponPercent: 5 }] }] })
+    await screen.findByRole('heading', { name: /Order # OD7/ })
+    expect(calls()).toBe(1)
+    click('Cancel order')
+    click('Yes, cancel order')
+    await waitFor(() => expect(calls()).toBe(2))
+  })
+
+  it('says so when no coupons are active', async () => {
+    renderAt('/coupons', { catalogue: products.map((p) => ({ ...p, coupon: 0 })) })
+    expect(await screen.findByRole('heading', { name: 'No coupons right now' })).toBeTruthy()
   })
 })

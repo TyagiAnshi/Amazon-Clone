@@ -4,10 +4,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from './app.js'
 import { loadConfig } from './config.js'
 import { connect, disconnect } from './db.js'
+import Coupon from './models/Coupon.js'
 import Order from './models/Order.js'
 import Product from './models/Product.js'
 import Review from './models/Review.js'
 import User from './models/User.js'
+import WalletTxn from './models/WalletTxn.js'
 import { products } from '../../Frontend/Amazon-Clone/src/data/products.js'
 
 const env = { JWT_SECRET: 'x'.repeat(40), CLIENT_ORIGIN: 'http://localhost:5174', MONGODB_URI: 'unused' }
@@ -32,13 +34,13 @@ afterAll(async () => {
   await mongo.stop()
 })
 beforeEach(async () => {
-  await Promise.all([User.deleteMany({}), Product.deleteMany({}), Order.deleteMany({}), Review.deleteMany({})])
+  await Promise.all([User.deleteMany({}), Product.deleteMany({}), Order.deleteMany({}), Review.deleteMany({}), Coupon.deleteMany({}), WalletTxn.deleteMany({})])
   await Product.insertMany(products.map((p) => ({ ...p, couponEnds: new Date('2999-01-01') }))) // far future, so these tests never depend on today's date
-  await Promise.all([User.init(), Review.init(), Order.init()]) // make sure unique indexes exist before concurrent writes
+  await Promise.all([User.init(), Review.init(), Order.init(), Coupon.init()]) // make sure unique indexes exist before concurrent writes
 })
 
 describe('every protected route denies signed-out requests', () => {
-  it.each([['get', '/api/cart'], ['post', '/api/cart/items'], ['put', '/api/cart/items/1'], ['delete', '/api/cart/items/1'], ['get', '/api/wishlist'], ['put', '/api/wishlist/1'], ['delete', '/api/wishlist/1'], ['post', '/api/orders'], ['get', '/api/orders'], ['get', '/api/orders/ODABCDEF012345'], ['post', '/api/orders/ODABCDEF012345/cancel'], ['put', '/api/products/1/reviews'], ['get', '/api/addresses'], ['post', '/api/addresses'], ['put', '/api/addresses/aaaaaaaaaaaaaaaaaaaaaaaa/default'], ['delete', '/api/addresses/aaaaaaaaaaaaaaaaaaaaaaaa']])('%s %s', async (method, url) => {
+  it.each([['get', '/api/cart'], ['post', '/api/cart/items'], ['put', '/api/cart/items/1'], ['delete', '/api/cart/items/1'], ['get', '/api/wishlist'], ['put', '/api/wishlist/1'], ['delete', '/api/wishlist/1'], ['get', '/api/wallet'], ['post', '/api/wallet/topup'], ['post', '/api/coupons/check'], ['post', '/api/orders'], ['get', '/api/orders'], ['get', '/api/orders/ODABCDEF012345'], ['post', '/api/orders/ODABCDEF012345/cancel'], ['put', '/api/products/1/reviews'], ['get', '/api/addresses'], ['post', '/api/addresses'], ['put', '/api/addresses/aaaaaaaaaaaaaaaaaaaaaaaa/default'], ['delete', '/api/addresses/aaaaaaaaaaaaaaaaaaaaaaaa']])('%s %s', async (method, url) => {
     const res = await request(app)[method](url).send({})
     expect(res.status).toBe(401)
     expect(res.body.error.code).toBe('UNAUTHENTICATED')
@@ -352,5 +354,204 @@ describe('verified purchase reviews', () => {
     await a.post(`/api/orders/${order.id}/cancel`)
     expect((await a.put('/api/products/1/reviews').send(review)).body.review.verified).toBe(false)
     expect((await a.put('/api/products/1/reviews').send({ ...review, verified: true })).status).toBe(400)
+  })
+})
+
+describe('promo codes', () => {
+  const soon = new Date('2999-01-01')
+  const makeCodes = () => Coupon.insertMany([
+    { code: 'WELCOME10', percent: 10, maxOff: 500, minOrder: 999, expires: soon },
+    { code: 'OLD5', percent: 5, maxOff: 100, minOrder: 0, expires: new Date('2020-01-01') },
+  ])
+  const check = (a, code) => a.post('/api/coupons/check').send({ code })
+  const order = (a, code) => a.post('/api/orders').send({ payment: 'cod', address, couponCode: code })
+
+  it('lists only codes that have not ended, without who used them', async () => {
+    await makeCodes()
+    const res = await request(app).get('/api/coupons')
+    expect(res.body.coupons.map((c) => c.code)).toEqual(['WELCOME10'])
+    expect(res.body.coupons[0].usedBy).toBeUndefined()
+  })
+
+  it('previews the discount on the cart total after product coupons, ignoring case and spaces', async () => {
+    await makeCodes()
+    const a = await signedIn()
+    await add(a, [4, 1]) // 1499, no product coupon
+    expect((await check(a, ' welcome10 ')).body).toMatchObject({ code: 'WELCOME10', percent: 10, off: 149, total: 1499, payable: 1350 })
+  })
+
+  it('caps the discount at the code limit', async () => {
+    await makeCodes()
+    const a = await signedIn()
+    await add(a, [1, 1]) // 56905 after its own 5% coupon; 10% would be 5690
+    expect((await check(a, 'WELCOME10')).body.off).toBe(500)
+  })
+
+  it.each([['an unknown code', 'NOPE', 'This code is not valid.'], ['a badly formed code', 'a b!', 'This code is not valid.'], ['an expired code', 'OLD5', 'This code has expired.']])('refuses %s', async (_n, code, message) => {
+    await makeCodes()
+    const a = await signedIn()
+    await add(a, [4, 1])
+    const res = await check(a, code)
+    expect(res.status).toBe(400)
+    expect(res.body.error.message).toBe(message)
+  })
+
+  it('asks for more when the cart is under the minimum', async () => {
+    await makeCodes()
+    const a = await signedIn()
+    await add(a, [3, 1]) // 1699 after coupon is above 999, so use a cheaper cart
+    await Product.updateOne({ id: 3 }, { price: 500, coupon: 0 })
+    const res = await check(a, 'WELCOME10')
+    expect(res.body.error.message).toBe('Add items worth ₹499 more to use this code.')
+  })
+
+  it('charges the code on the order, saves it, and lets each shopper use it once', async () => {
+    await makeCodes()
+    const a = await signedIn()
+    await add(a, [4, 1])
+    const res = await order(a, 'welcome10')
+    expect(res.status).toBe(201)
+    expect(res.body.order).toMatchObject({ couponCode: 'WELCOME10', codeOff: 149 })
+    await add(a, [4, 1])
+    const again = await order(a, 'WELCOME10')
+    expect(again.status).toBe(400)
+    expect(again.body.error.code).toBe('COUPON_USED')
+    expect((await a.get('/api/cart')).body.cart).toEqual([{ productId: 4, qty: 1 }]) // refused order keeps the cart
+    const b = await signedIn('ben@example.com', 'Ben Rao')
+    await add(b, [4, 1])
+    expect((await order(b, 'WELCOME10')).status).toBe(201)
+  })
+
+  it('only one of two simultaneous orders gets the code', async () => {
+    await makeCodes()
+    const a = await signedIn()
+    await add(a, [4, 1])
+    const [x, y] = await Promise.all([order(a, 'WELCOME10'), order(a, 'WELCOME10')])
+    expect([x.status, y.status].filter((c) => c === 201)).toHaveLength(1)
+    expect((await Coupon.findOne({ code: 'WELCOME10' })).usedBy).toHaveLength(1)
+  })
+
+  it('refuses an order with a bad code and changes nothing', async () => {
+    await makeCodes()
+    const a = await signedIn()
+    const before = await stockOf(4)
+    await add(a, [4, 1])
+    expect((await order(a, 'NOPE')).status).toBe(400)
+    expect(await stockOf(4)).toBe(before)
+    expect((await a.get('/api/cart')).body.cart).toEqual([{ productId: 4, qty: 1 }])
+  })
+
+  it('leaves the code free when an order is refused for stock, and frees it again when the order is cancelled', async () => {
+    await makeCodes()
+    const a = await signedIn()
+    await add(a, [4, 1], [2, 1])
+    await Product.updateOne({ id: 2 }, { stock: 0 }) // stock check fails
+    expect((await order(a, 'WELCOME10')).status).toBe(409)
+    expect((await Coupon.findOne({ code: 'WELCOME10' })).usedBy).toHaveLength(0)
+    await Product.updateOne({ id: 2 }, { stock: 5 })
+    const placed = (await order(a, 'WELCOME10')).body.order
+    expect((await Coupon.findOne({ code: 'WELCOME10' })).usedBy).toHaveLength(1)
+    await a.post(`/api/orders/${placed.id}/cancel`)
+    expect((await Coupon.findOne({ code: 'WELCOME10' })).usedBy).toHaveLength(0)
+  })
+})
+
+describe('Amazon Pay wallet', () => {
+  const topUp = (a, amount) => a.post('/api/wallet/topup').send({ amount })
+  const orderWith = (a, payment = 'wallet', couponCode) => a.post('/api/orders').send({ payment, address, couponCode })
+
+  it('starts empty, tops up, and lists the statement newest first', async () => {
+    const a = await signedIn()
+    expect((await a.get('/api/wallet')).body).toEqual({ balance: 0, transactions: [] })
+    expect((await topUp(a, 500)).status).toBe(201)
+    const { body } = await topUp(a, 250)
+    expect(body.balance).toBe(750)
+    expect(body.transactions.map((t) => [t.kind, t.reason, t.amount, t.balanceAfter])).toEqual([['credit', 'topup', 250, 750], ['credit', 'topup', 500, 500]])
+  })
+
+  it.each([[0], [-5], [1.5], ['100'], [10001], [null]])('refuses a top-up of %s', async (amount) => {
+    const a = await signedIn()
+    const res = await topUp(a, amount)
+    expect(res.status).toBe(400)
+    expect((await a.get('/api/wallet')).body.balance).toBe(0)
+  })
+
+  it('stops a top-up that would take the balance over ₹50,000, even when sent at the same moment', async () => {
+    const a = await signedIn()
+    for (let i = 0; i < 4; i++) await topUp(a, 10000)
+    const results = await Promise.all([topUp(a, 10000), topUp(a, 10000)])
+    expect(results.map((r) => r.status).sort()).toEqual([201, 400])
+    expect((await a.get('/api/wallet')).body.balance).toBe(50000)
+    const full = await topUp(a, 1)
+    expect(full.body.error.code).toBe('WALLET_FULL')
+  })
+
+  it('pays an order from the balance and records the debit against the order', async () => {
+    const a = await signedIn()
+    await topUp(a, 5000)
+    await add(a, [4, 1]) // 1499
+    const res = await orderWith(a)
+    expect(res.status).toBe(201)
+    const wallet = (await a.get('/api/wallet')).body
+    expect(wallet.balance).toBe(3501)
+    expect(wallet.transactions[0]).toMatchObject({ kind: 'debit', reason: 'order', amount: 1499, balanceAfter: 3501, orderId: res.body.order.id })
+  })
+
+  it('takes the promo code off before debiting', async () => {
+    await Coupon.create({ code: 'WELCOME10', percent: 10, maxOff: 500, minOrder: 999, expires: new Date('2999-01-01') })
+    const a = await signedIn()
+    await topUp(a, 5000)
+    await add(a, [4, 1])
+    await orderWith(a, 'wallet', 'WELCOME10')
+    expect((await a.get('/api/wallet')).body.balance).toBe(5000 - 1350)
+  })
+
+  it('refuses a wallet order the balance cannot cover and changes nothing', async () => {
+    const a = await signedIn()
+    await topUp(a, 1000)
+    const before = await stockOf(4)
+    await add(a, [4, 1])
+    const res = await orderWith(a)
+    expect(res.status).toBe(400)
+    expect(res.body.error.code).toBe('INSUFFICIENT_BALANCE')
+    expect((await a.get('/api/wallet')).body.balance).toBe(1000)
+    expect(await stockOf(4)).toBe(before)
+    expect((await a.get('/api/cart')).body.cart).toEqual([{ productId: 4, qty: 1 }])
+    expect((await orderWith(a, 'cod')).status).toBe(201) // other methods still work
+  })
+
+  it('does not touch the wallet for other payment methods', async () => {
+    const a = await signedIn()
+    await topUp(a, 3000)
+    await add(a, [4, 1])
+    await orderWith(a, 'upi')
+    expect((await a.get('/api/wallet')).body.balance).toBe(3000)
+  })
+
+  it('refunds a cancelled wallet order once, at what was paid', async () => {
+    await Coupon.create({ code: 'WELCOME10', percent: 10, maxOff: 500, minOrder: 999, expires: new Date('2999-01-01') })
+    const a = await signedIn()
+    await topUp(a, 5000)
+    await add(a, [4, 1])
+    const placed = (await orderWith(a, 'wallet', 'WELCOME10')).body.order
+    await Promise.all([a.post(`/api/orders/${placed.id}/cancel`), a.post(`/api/orders/${placed.id}/cancel`)])
+    const wallet = (await a.get('/api/wallet')).body
+    expect(wallet.balance).toBe(5000)
+    expect(wallet.transactions.filter((t) => t.reason === 'refund')).toEqual([expect.objectContaining({ kind: 'credit', amount: 1350, orderId: placed.id })])
+  })
+
+  it('does not refund the wallet when a cash order is cancelled', async () => {
+    const a = await signedIn()
+    await add(a, [4, 1])
+    const placed = (await orderWith(a, 'cod')).body.order
+    await a.post(`/api/orders/${placed.id}/cancel`)
+    expect((await a.get('/api/wallet')).body).toEqual({ balance: 0, transactions: [] })
+  })
+
+  it('keeps each shopper\'s wallet separate', async () => {
+    const a = await signedIn()
+    const b = await signedIn('ben@example.com', 'Ben Rao')
+    await topUp(a, 700)
+    expect((await b.get('/api/wallet')).body.balance).toBe(0)
   })
 })

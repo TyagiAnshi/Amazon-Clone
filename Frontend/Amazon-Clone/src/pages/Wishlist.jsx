@@ -1,7 +1,7 @@
 import Notice from '../components/Notice'
 import ProductCard from '../components/ProductCard'
-import { getProduct } from '../data/products'
 import usePageTitle from '../hooks/usePageTitle'
+import { findProduct } from '../store/selectors'
 import { useStore } from '../store/useStore'
 
 export default function Wishlist() {
@@ -14,7 +14,7 @@ export default function Wishlist() {
     <main className="section">
       <h2>Your Wish List</h2>
       <div className="grid">
-        {state.wishlist.map(getProduct).filter(Boolean).map((p) => (
+        {state.wishlist.map((id) => findProduct(state, id)).filter(Boolean).map((p) => (
           <ProductCard key={p.id} {...p}>
             <button className="link plain" onClick={() => actions.wish(p.id, false)}>Remove from list</button>
           </ProductCard>

@@ -2,9 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Img from '../components/Img'
 import { helpTopics } from '../data/help'
-import { getProduct } from '../data/products'
 import usePageTitle from '../hooks/usePageTitle'
-import { currentUser, orderTotal } from '../store/selectors'
+import { currentUser, findProduct, orderTotal } from '../store/selectors'
 import { useStore } from '../store/useStore'
 import { formatDate } from '../utils/formatDate'
 import { formatPrice } from '../utils/formatPrice'
@@ -15,11 +14,11 @@ const moreHelp = [['/account', '🔐', 'Login, address, security and privacy'], 
 
 function OrderTile({ order }) {
   const [first, ...rest] = order.items
-  const product = getProduct(first.id)
+  const product = findProduct(useStore().state, first.id)
   return (
     <Link className="cs-tile" to={`/orders/${order.id}`}>
-      <Img src={product.image} alt="" />
-      <span><b>{product.title}{rest.length > 0 && ` + ${rest.length} more`}</b><small>Ordered on {formatDate(order.date)} | {formatPrice(orderTotal(order))}</small></span>
+      <Img src={product?.image} alt="" />
+      <span><b>{product?.title ?? first.title}{rest.length > 0 && ` + ${rest.length} more`}</b><small>Ordered on {formatDate(order.date)} | {formatPrice(orderTotal(order))}</small></span>
     </Link>
   )
 }

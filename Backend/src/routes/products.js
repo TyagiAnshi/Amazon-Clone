@@ -15,7 +15,7 @@ router.get('/', async (req, res) => {
   if (category) filter.category = category
   if (subcategory) filter.subcategory = subcategory
   if (q) filter.$or = ['title', 'category'].map((f) => ({ [f]: { $regex: escapeRegExp(q), $options: 'i' } }))
-  res.json({ products: await Product.find(filter, hidden).sort({ id: 1 }).limit(100).lean() })
+  res.json({ products: await Product.find(filter, hidden).sort({ id: 1 }).limit(500).lean() })
 })
 
 router.get('/:id', async (req, res) => {

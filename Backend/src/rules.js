@@ -2,7 +2,9 @@ import { z } from 'zod'
 
 export const MAX_PER_PRODUCT = 10
 export const MAX_CART_LINES = 100
-export const PAYMENTS = ['cod', 'upi', 'card'] // only the choice is recorded; no payment is taken
+export const PAYMENTS = ['cod', 'upi', 'card', 'wallet'] // cod, upi and card only record the choice; 'wallet' really debits the Amazon Pay balance (DEC-054)
+export const TOPUP_MAX = 10000 // most rupees one top-up may add
+export const WALLET_MAX = 50000 // most rupees the balance may hold after a top-up
 
 // Most units of one product a single order may hold
 export const maxQty = (product) => Math.min(MAX_PER_PRODUCT, product.stock)
@@ -11,6 +13,15 @@ export const maxQty = (product) => Math.min(MAX_PER_PRODUCT, product.stock)
 // used it before. `used` is a Set of product ids.
 export const couponFor = (product, used, now = new Date()) => (product.coupon > 0 && now < new Date(product.couponEnds) && !used.has(product.id) ? product.coupon : 0)
 export const paidPrice = (product, percent) => Math.round(product.price * (1 - percent / 100))
+
+// Promo code (DEC-053): percent of the cart total after product coupons, never more than `maxOff`.
+// Returns { off } or { reason } (a message safe to show the shopper).
+export const CODE_FORMAT = /^[A-Z0-9]{3,20}$/
+export function codeOff(coupon, total, now = new Date()) {
+  if (now >= new Date(coupon.expires)) return { reason: 'This code has expired.' }
+  if (total < coupon.minOrder) return { reason: `Add items worth ₹${coupon.minOrder - total} more to use this code.` }
+  return { off: Math.min(Math.floor((total * coupon.percent) / 100), coupon.maxOff) }
+}
 
 export const MAX_ADDRESSES = 10
 const text = (min, max, message) => z.string().trim().min(min, message).max(max)

@@ -1,6 +1,5 @@
 import { Fragment, useState } from 'react'
 import { Link } from 'react-router-dom'
-import useRequireSignIn from '../hooks/useRequireSignIn'
 import { useStore } from '../store/useStore'
 import { formatPrice } from '../utils/formatPrice'
 import Img from './Img'
@@ -8,7 +7,6 @@ import Img from './Img'
 // items[0] is the product being viewed
 export default function FrequentlyBought({ items }) {
   const { actions } = useStore()
-  const guard = useRequireSignIn()
   const [picked, setPicked] = useState(() => new Set(items.map((p) => p.id)))
   const toggle = (id) =>
     setPicked((prev) => {
@@ -35,7 +33,7 @@ export default function FrequentlyBought({ items }) {
         ))}
         <div className="fbt-total">
           <p>Total price: <b>{formatPrice(chosen.reduce((sum, p) => sum + p.price, 0))}</b></p>
-          <button className="btn" disabled={!chosen.length} onClick={guard(() => actions.add(chosen.map((p) => ({ productId: p.id, qty: 1 }))))}>Add {chosen.length === 1 ? 'item' : `all ${chosen.length}`} to Cart</button>
+          <button className="btn" disabled={!chosen.length} onClick={() => actions.add(chosen.map((p) => ({ productId: p.id, qty: 1 })))}>Add {chosen.length === 1 ? 'item' : `all ${chosen.length}`} to Cart</button>
         </div>
       </div>
     </section>

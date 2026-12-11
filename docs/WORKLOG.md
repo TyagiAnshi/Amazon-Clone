@@ -4,6 +4,138 @@ Newest first. One entry per task.
 
 ---
 
+## [2026-12-12] TASK-025 — Amazon Pay wallet
+
+### Summary
+A real (demo) wallet: add money, pay for an order from the balance, get a refund on cancel, and see a statement. Backend 88 tests pass (17 new); frontend 98 (4 new); lint and build clean.
+
+### What was done
+- Backend: `models/WalletTxn.js`, `User.balance`, `wallet.js` (atomic `addMoney`, `debit`, `credit`, `refund`), `routes/wallet.js`, `rules.js` (`wallet` payment, caps), `pricing.js: orderTotal`, `routes/orders.js` (debit before saving, credit back on failure, refund on cancel).
+- Frontend: `pages/AmazonPay.jsx` (balance, Add money, statement), `pages/Checkout.jsx` (wallet option, controlled payment choice), `store/actions.js` (`topUp`, wallet loaded with the account and refreshed after a wallet order or its cancel), `data/payments.js`, fake API.
+- DEC-054. READMEs and ARCHITECTURE updated.
+
+### How it was done
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant S as API
+  participant DB as MongoDB
+  B->>S: POST /orders {payment: wallet}
+  S->>DB: take stock, claim code
+  S->>DB: debit if balance >= total (atomic)
+  alt not enough
+    S-->>B: 400 INSUFFICIENT_BALANCE, stock and cart restored
+  else debited
+    S->>DB: create order
+    S->>DB: statement line (debit)
+    S-->>B: 201 order
+  end
+  B->>S: POST /orders/:id/cancel
+  S->>DB: flip status (once)
+  S->>DB: give stock back, credit total, statement line (refund)
+```
+
+### Risks
+- No transactions: a crash between debit and order save needs a manual fix.
+- Atlas needs no re-seed for the wallet (the balance appears on first use).
+
+---
+
+## [2026-12-12] TASK-024 — Promo codes
+
+### Summary
+Shoppers can enter a promo code at checkout. The server checks it, applies it after product coupons and records it on the order. Backend 71 tests pass (12 new); frontend 94 (3 new); lint and build clean.
+
+### What was done
+- Backend: `models/Coupon.js`, `pricing.js` (shared `couponsUsed`, `priceLines`, `checkCode`), `routes/coupons.js`, `rules.js: codeOff`, `routes/orders.js` (claim, release, free on cancel), `models/Order.js` (`couponCode`, `codeOff`), `scripts/seed.js` (3 sample codes), `app.js`.
+- Frontend: `components/PromoCode.jsx` (Checkout), `components/PromoCodes.jsx` (Coupons page), `actions.checkCode`, `orderTotal` subtracts `codeOff`, OrderDetail shows the code line, fake API supports it.
+- DEC-053. Backend README, ARCHITECTURE and README updated.
+
+### How it was done
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant S as API
+  participant DB as MongoDB
+  B->>S: POST /coupons/check {code}
+  S->>DB: cart, products, used coupons
+  S-->>B: off, payable (nothing claimed)
+  B->>S: POST /orders {couponCode}
+  S->>DB: take stock
+  S->>DB: claim code (usedBy not contains user)
+  alt already used
+    S-->>B: 400 and stock and cart restored
+  else claimed
+    S->>DB: create order with codeOff
+    S-->>B: 201 order
+  end
+```
+
+### Risks
+- A crash between claim and order leaves the code used without an order.
+- Atlas must be re-seeded to get the codes.
+
+---
+
+## [2026-12-12] TASK-023 — Guest cart
+
+### Summary
+Signed-out visitors can fill a cart that stays in the browser. It moves into the account on sign-in. Frontend 91 tests pass (11 new); lint and build clean.
+
+### What was done
+- `store/guestCart.js` (new): read, write, clean, add and change quantity, using ids and quantities only.
+- `store/actions.js`: `add`, `setQty`, `remove` pick guest or server after the first sign-in check; `mergeGuestCart` runs in `startSession`; `boot` loads the browser cart. `createActions` now keeps the latest state itself (`sync`), which replaced a ref in `StoreProvider.jsx` that the React lint rules rejected.
+- `BuyBox`, `ProductCard`, `FrequentlyBought`: cart buttons no longer need sign-in. `Cart` shows "Sign in to check out. Your cart is kept."
+- `test/fakeApi.js`: `addUser`. Tests updated where a guest used to be redirected.
+- DEC-052.
+
+### How it was done
+```mermaid
+flowchart TD
+  A[Add to cart] --> K{First sign-in check done?}
+  K -->|wait| K
+  K -->|yes| U{Signed in?}
+  U -->|yes| S[POST /api/cart/items]
+  U -->|no| G[guestCart.js then localStorage]
+  L[Sign in or register] --> M[mergeGuestCart: POST items]
+  M -->|ok| C[clear browser copy]
+  M -->|failed| R[keep copy and show message]
+```
+
+### Risks
+- Quantities and stock are checked again by the server at merge and at checkout.
+- Storage can be disabled; the cart then lasts until the page closes.
+
+---
+
+## [2026-12-12] TASK-022 — Catalogue from the API
+
+### Summary
+The shop reads products, prices, stock and coupons from `GET /api/products` and falls back to the bundled file if that fails. Frontend 80 tests pass (4 new); backend 59; lint and build clean.
+
+### What was done
+- `store/context.js`, `store/actions.js` (`fetchCatalogue`, `isCatalogue`, refresh after order and cancel), `store/selectors.js` (`findProduct`).
+- Pages and components moved to the store: Home, Product, Search, Grocery, Collection, Coupons, Orders, OrderDetail, CustomerService, Wishlist, Account, SideDrawer. `data/navigation.js` and `data/coupons.js` take the list.
+- Coupons page handles "no active coupons". `Backend/src/routes/products.js`: list limit 500.
+- `test/fakeApi.js` serves `GET /products`. Tests: server data wins, failure and bad reply fall back, refresh after cancel, no coupons.
+- DEC-051.
+
+### How it was done
+```mermaid
+flowchart LR
+  B[(bundled products.js)] -->|initial state| S[Store: products]
+  A[GET /api/products] -->|valid list| S
+  A -.->|failed or invalid: keep bundled| S
+  S --> P[Pages via findProduct and state.products]
+  O[Order placed or cancelled] -->|fetch again| A
+```
+
+### Risks
+- A stale bundled copy is visible until the API answers.
+- The seed still reads the bundled file.
+
+---
+
 ## [2026-12-12] TASK-021 — Mobile layout pass
 
 ### Summary

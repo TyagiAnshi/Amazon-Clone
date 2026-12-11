@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import DisabledFilters from '../components/DisabledFilters'
 import FilterPanel from '../components/FilterPanel'
@@ -7,18 +7,19 @@ import ProductGrid from '../components/ProductGrid'
 import RadioGroup from '../components/RadioGroup'
 import { discountSteps, priceBuckets } from '../data/filters'
 import { groceryCategories, groceryDisplayFilters, groceryTiles } from '../data/grocery'
-import { products } from '../data/products'
 import usePageTitle from '../hooks/usePageTitle'
+import { useStore } from '../store/useStore'
 import { filterProducts, NO_FILTER } from '../utils/productFilter'
 
-const groceries = products.filter((p) => p.category === 'Groceries')
-const photo = (title) => products.find((p) => p.title === title)
 const label = (slug) => groceryCategories.find((c) => c.slug === slug)?.label
 const quick = ['fresh-fruits-vegetables', 'coffee-tea-beverages', 'meat-poultry-seafood']
-const hero = ['Apple', 'Milk', 'Honey Jar'].map(photo).filter(Boolean)
 
 export default function Grocery() {
   usePageTitle('Grocery & Gourmet Foods')
+  const { products } = useStore().state
+  const groceries = useMemo(() => products.filter((p) => p.category === 'Groceries'), [products])
+  const photo = (title) => products.find((p) => p.title === title)
+  const hero = ['Apple', 'Milk', 'Honey Jar'].map(photo).filter(Boolean)
   const [params] = useSearchParams()
   // an unknown ?type= falls back to everything
   const slug = groceryCategories.some((c) => c.slug === params.get('type')) ? params.get('type') : ''
